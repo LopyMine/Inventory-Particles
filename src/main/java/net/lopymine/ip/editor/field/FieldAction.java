@@ -26,6 +26,18 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 		return new FieldAction("⧉", "editor.field.action.duplicate", action);
 	}
 
+	public static FieldAction pickTextures(Runnable action) {
+		return new FieldAction("⊞", "editor.field.action.pick_textures", action);
+	}
+
+	public static FieldAction pickTexture(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_texture", action);
+	}
+
+	public static FieldAction pickItem(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_item", action);
+	}
+
 	public static FieldAction delete(Runnable action) {
 		return new FieldAction("✕", "editor.field.action.delete", action);
 	}

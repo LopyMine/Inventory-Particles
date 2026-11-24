@@ -2,6 +2,7 @@ package net.lopymine.ip.editor.screen;
 
 import java.util.*;
 import java.util.function.Consumer;
+import lombok.Setter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorItemsIndex;
 import net.lopymine.ip.editor.widget.*;
@@ -45,6 +46,10 @@ public class ItemSelectionScreen extends EditorScreen {
 	private final Set<Item> selectedItems;
 	@Nullable
 	private final Consumer<Set<Item>> onConfirm;
+
+	@Setter
+	@Nullable
+	private Item initialItem;
 
 	private EditBox searchWidget;
 	@Nullable
@@ -142,6 +147,10 @@ public class ItemSelectionScreen extends EditorScreen {
 		this.gridWidget.setOverlay(this.sourceWidget);
 
 		this.updateItems();
+		if (this.selectedItems == null && this.initialItem != null) {
+			this.gridWidget.setSelectedEntry(this.initialItem);
+			this.updateConfirmButton();
+		}
 	}
 
 	private List<Component> getSourceLabels() {
@@ -275,7 +284,7 @@ public class ItemSelectionScreen extends EditorScreen {
 				.filter(this::matchesSource)
 				.filter((item) -> this.showWithParticles || !this.index.hasParticles(item))
 				.toList();
-		this.gridWidget.setItems(items);
+		this.gridWidget.setEntries(items);
 	}
 
 	private void updateConfirmButton() {
@@ -284,7 +293,7 @@ public class ItemSelectionScreen extends EditorScreen {
 			this.confirmButton.setMessage(InventoryParticles.text("editor.items.apply", this.selectedItems.size()));
 			return;
 		}
-		this.confirmButton.active = this.gridWidget.getSelectedItem() != null;
+		this.confirmButton.active = this.gridWidget.getSelectedEntry() != null;
 	}
 
 	private void confirm() {
@@ -292,7 +301,7 @@ public class ItemSelectionScreen extends EditorScreen {
 			this.onConfirm.accept(this.selectedItems);
 			return;
 		}
-		Item item = this.gridWidget.getSelectedItem();
+		Item item = this.gridWidget.getSelectedEntry();
 		if (item == null || this.onPick == null) {
 			return;
 		}

@@ -104,7 +104,11 @@ public class ConfigEditorScreen extends EditorScreen {
 			));
 		}
 
+		FieldsPanelWidget previousPanel = this.panelWidget;
 		this.panelWidget = new FieldsPanelWidget(OFFSET, contentTop, panelWidth, contentBottom - contentTop);
+		if (previousPanel != null) {
+			this.panelWidget.copyStateFrom(previousPanel);
+		}
 		this.addRenderableWidget(this.panelWidget);
 
 		this.previewX = panelWidth + OFFSET * 2;
@@ -172,6 +176,10 @@ public class ConfigEditorScreen extends EditorScreen {
 		}
 
 		this.rebuildPanel();
+		if (previousPanel != null) {
+			this.panelWidget.setClip(previousPanel.getClipX(), previousPanel.getClipY());
+			return;
+		}
 		this.focusHolder();
 	}
 

@@ -43,6 +43,11 @@ public class FieldsPanelWidget extends ClippedPanelWidget {
 		return this.expandedGroups.contains(key);
 	}
 
+	public void copyStateFrom(FieldsPanelWidget other) {
+		this.collapsedGroups.addAll(other.collapsedGroups);
+		this.expandedGroups.addAll(other.expandedGroups);
+	}
+
 	public void toggleGroup(String key, boolean expanded) {
 		if (expanded) {
 			this.collapsedGroups.remove(key);

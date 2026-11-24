@@ -7,3 +7,5 @@
 - Improved the "Invalidate Cache Now" button
 - Added new config buttons for easier configuration
 - Better log system for weird rendering cases
+- Editor: textures can now be picked from a list of atlas sprites (Inventory Particles and every registered atlas, including vanilla and modded ones) with search, several at once for the textures list, and item textures can be picked from the items list
+- Editor: fields added to particle configs by other mods (for example, Particle Effects) are no longer shown

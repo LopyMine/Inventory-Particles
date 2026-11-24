@@ -8,14 +8,19 @@ import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.config.i2o.Integer2DynamicParticleSize;
+import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.config.range.*;
-import net.lopymine.ip.editor.EditedConfig;
+import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.field.FieldValues.Variant;
+import net.lopymine.ip.editor.screen.*;
+import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
 import net.lopymine.ip.element.size.*;
-import net.lopymine.ip.element.texture.ITexture;
-import net.lopymine.mossylib.utils.CodecUtils;
+import net.lopymine.ip.element.texture.*;
+import net.lopymine.mossylib.utils.*;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 
 public class ConfigFieldsBuilder {
@@ -174,6 +179,15 @@ public class ConfigFieldsBuilder {
 				this.rebuild.run();
 			}));
 		}
+		if (elementType != null && ITexture.class.isAssignableFrom(elementType) && !this.isDisabled(scope)) {
+			listGroup.addPermanentAction(FieldAction.pickTextures(() -> this.openSpritePicker(null, true, (choices) -> {
+				for (SpriteChoice choice : choices) {
+					elements.add(new AtlasTexture(choice.sprite(), choice.atlas()));
+				}
+				sync.run();
+				this.panel.toggleGroup(path, true);
+			})));
+		}
 		this.addRow(listGroup, scope);
 
 		for (int i = 0; i < elements.size(); i++) {
@@ -195,6 +209,8 @@ public class ConfigFieldsBuilder {
 			GroupRowWidget elementGroup = this.createGroup(listGroup, indent + 1, Component.literal("[%s]".formatted(i)), elementPath, elementScope);
 			elementGroup.setIcon(createIcon(element));
 			if (!this.isDisabled(elementScope)) {
+				this.addTexturePickAction(elementGroup, element, sync);
+
 				elementGroup.addAction(FieldAction.duplicate(() -> {
 					Object copy = copyElement(element);
 					if (copy == null) {
@@ -220,6 +236,45 @@ public class ConfigFieldsBuilder {
 
 			this.walkObject(element, elementGroup, indent + 2, elementPath, elementScope);
 		}
+	}
+
+	private void addTexturePickAction(GroupRowWidget elementGroup, Object element, Runnable sync) {
+		if (element instanceof AtlasTexture texture) {
+			elementGroup.addAction(FieldAction.pickTexture(() -> this.openSpritePicker(SpriteChoice.of(texture.getSprite(), texture.getAtlas()), false, (choices) -> {
+				SpriteChoice choice = choices.get(0);
+				texture.setSprite(choice.sprite());
+				texture.setAtlas(choice.atlas());
+				texture.clear();
+				sync.run();
+			})));
+			return;
+		}
+		if (element instanceof ItemTexture texture) {
+			elementGroup.addAction(FieldAction.pickItem(() -> this.openItemPicker(texture.getCachedItem().getItem(), (item) -> {
+				texture.setCachedItem(new CachedItem(item));
+				texture.clear();
+				sync.run();
+			})));
+		}
+	}
+
+	private void openSpritePicker(@Nullable SpriteChoice initial, boolean multiple, Consumer<List<SpriteChoice>> onPick) {
+		Screen parent = ScreenUtils.current();
+		EditorPackResources resources = this.edited == null ? null : this.edited.getSession().getResources();
+		ScreenUtils.set(new SpriteSelectionScreen(parent, EditorSpriteSources.create(resources), initial, multiple, (choices) -> {
+			onPick.accept(choices);
+			ScreenUtils.set(parent);
+		}));
+	}
+
+	private void openItemPicker(@Nullable Item initial, Consumer<Item> onPick) {
+		Screen parent = ScreenUtils.current();
+		ItemSelectionScreen screen = new ItemSelectionScreen(parent, InventoryParticles.text("editor.items.select_one"), EditorItemsIndex.create(), false, false, (item) -> {
+			onPick.accept(item);
+			ScreenUtils.set(parent);
+		});
+		screen.setInitialItem(initial);
+		ScreenUtils.set(screen);
 	}
 
 	@Nullable

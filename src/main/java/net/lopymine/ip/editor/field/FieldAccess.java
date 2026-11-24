@@ -57,7 +57,7 @@ public interface FieldAccess {
 		List<Field> fields = new ArrayList<>();
 		for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
 			for (Field field : current.getDeclaredFields()) {
-				if (Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers()) || field.isSynthetic()) {
+				if (Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers()) || field.isSynthetic() || !OriginalClassFields.isOriginal(field)) {
 					continue;
 				}
 				fields.add(field);

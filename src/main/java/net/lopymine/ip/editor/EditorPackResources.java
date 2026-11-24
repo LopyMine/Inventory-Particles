@@ -1,6 +1,7 @@
 package net.lopymine.ip.editor;
 
 import java.util.*;
+import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
 import net.lopymine.ip.client.InventoryParticlesClient;
@@ -21,6 +22,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 	public static final Identifier ATLAS_ID = InventoryParticles.id("textures/atlas/editor_particles");
 
 	private final PackEditSession session;
+	@Getter
 	private final TextureAtlas atlas;
 
 	@Nullable
