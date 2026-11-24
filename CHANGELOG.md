@@ -1,11 +1,1 @@
-- Added INGAME PARTICLES EDITOR, noooo waaay??
-- Moved assets to the mod id prefixed layout
-- Fixed family particles not matching keywords of modded items with `/` in their id
-- Fixed `@` prefixed tags in families not matching anything
-- Fixed cached particles of modded items with `/` in their id being linked to the wrong item
-- Added one-time screens after the update: an offer to regenerate the cache for modded items and an introduction of the particles editor
-- Improved the "Invalidate Cache Now" button
-- Added new config buttons for easier configuration
-- Better log system for weird rendering cases
-- Editor: textures can now be picked from a list of atlas sprites (Inventory Particles and every registered atlas, including vanilla and modded ones) with search, several at once for the textures list, and item textures can be picked from the items list
-- Editor: fields added to particle configs by other mods (for example, Particle Effects) are no longer shown
+- Better texture selection
