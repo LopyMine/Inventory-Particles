@@ -14,6 +14,9 @@ import static net.lopymine.mossylib.utils.CodecUtils.option;
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public class NbtNode {
 
+	public static final String GROUP_NAME = "@group";
+	public static final String ELEMENT_NAME = "@element";
+
 	public static final Codec<NbtNode> CODEC = CodecUtils.recursive(
 			"ip_nbt_node",
 			(codec) -> {

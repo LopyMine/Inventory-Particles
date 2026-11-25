@@ -1,18 +1,25 @@
 package net.lopymine.ip.editor.field;
 
+import java.util.*;
 import lombok.*;
+import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.particle.ParticleHolder;
 import net.lopymine.ip.editor.EditorItems;
+import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.element.texture.ITexture;
 import net.lopymine.ip.renderer.OptimizedDrawer;
 import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.mossylib.extension.DrawContextExtension;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.*;
+import net.minecraft.client.gui.screens.Screen;
 //? if >=1.21.11 {
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 @Getter
@@ -26,6 +33,10 @@ public class GroupRowWidget extends FieldRowWidget {
 	@Nullable
 	@Setter
 	private RowIcon icon;
+
+	@Nullable
+	@Setter
+	private ParticleHolder samplesHolder;
 
 	@Setter
 	private Runnable expandAction = () -> { };
@@ -62,8 +73,166 @@ public class GroupRowWidget extends FieldRowWidget {
 		if (this.icon != null) {
 			this.icon.render(context, this.getContentX() + this.getLabelWidth() + 4, this.getY() + 2);
 		}
+		this.extractSamples(context, mouseX, mouseY);
 
 		this.extractSubWidgets(context, mouseX, mouseY, deltaTicks);
+	}
+
+	private List<ItemStack> getSamples() {
+		return this.samplesHolder == null ? List.of() : EditorSamples.getAll(this.samplesHolder);
+	}
+
+	private int getIconX() {
+		return this.getContentX() + this.getLabelWidth() + 4;
+	}
+
+	private SamplesLayout getSamplesLayout(Font font, int count) {
+		int sampleSize = 18;
+		int arrowWidth = 9;
+		int start = this.getIconX() + (this.icon == null ? 0 : 20);
+		int left = start + font.width("[") + 2;
+		int available = this.getContentRight() - left - font.width("]") - 2;
+		if (count * sampleSize <= available) {
+			return new SamplesLayout(start, left, left, left + count * sampleSize, left + count * sampleSize, 0, count, false);
+		}
+
+		int visible = Math.max(1, (available - arrowWidth * 2) / sampleSize);
+		int offset = Mth.clamp(this.samplesHolder == null ? 0 : EditorSamples.getOffset(this.samplesHolder), 0, Math.max(0, count - visible));
+		int right = left + arrowWidth + visible * sampleSize;
+		return new SamplesLayout(start, left, left + arrowWidth, right, right + arrowWidth, offset, visible, true);
+	}
+
+	private boolean isRowSlotHovered(double mouseY) {
+		return mouseY >= this.getY() + 1 && mouseY < this.getY() + 19;
+	}
+
+	private static boolean isArrowHovered(int x, double mouseX) {
+		int arrowWidth = 9;
+		return mouseX >= x && mouseX < x + arrowWidth;
+	}
+
+	private void extractSamples(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+		List<ItemStack> samples = this.getSamples();
+		if (samples.isEmpty() || this.samplesHolder == null) {
+			return;
+		}
+
+		Font font = Minecraft.getInstance().font;
+		SamplesLayout layout = this.getSamplesLayout(font, samples.size());
+		int textY = this.getY() + 6;
+		int bracketColor = 0xFFAAAAAA;
+		context.text(font, Component.literal("["), layout.start(), textY, bracketColor);
+
+		if (layout.arrows()) {
+			boolean hovered = this.isRowSlotHovered(mouseY);
+			this.extractArrow(context, font, "‹", layout.leftArrowX(), textY, layout.offset() > 0, hovered && isArrowHovered(layout.leftArrowX(), mouseX));
+			this.extractArrow(context, font, "›", layout.rightArrowX(), textY, layout.offset() + layout.visible() < samples.size(), hovered && isArrowHovered(layout.rightArrowX(), mouseX));
+		}
+
+		ItemStack hovered = this.getSampleAt(mouseX, mouseY);
+		for (int i = 0; i < layout.visible() && layout.offset() + i < samples.size(); i++) {
+			ItemStack stack = samples.get(layout.offset() + i);
+			int x = layout.getSampleX(i);
+			int y = this.getY() + 1;
+			if (EditorSamples.isActive(this.samplesHolder, stack)) {
+				int activeColor = 0x60FFDD00;
+				context.fill(x, y, x + 18, y + 18, activeColor);
+			} else if (stack == hovered) {
+				int hoverColor = 0x30FFFFFF;
+				context.fill(x, y, x + 18, y + 18, hoverColor);
+			}
+			context.item(stack, x + 1, y + 1);
+		}
+
+		context.text(font, Component.literal("]"), layout.endX() + 2, textY, bracketColor);
+	}
+
+	private void extractArrow(GuiGraphicsExtractor context, Font font, String arrow, int x, int y, boolean enabled, boolean hovered) {
+		int arrowWidth = 9;
+		int color = !enabled ? 0xFF555555 : hovered ? 0xFFFFFFFF : 0xFFE0E0E0;
+		context.text(font, Component.literal(arrow), x + (arrowWidth - font.width(arrow)) / 2, y, color);
+	}
+
+	@Nullable
+	private ItemStack getSampleAt(double mouseX, double mouseY) {
+		List<ItemStack> samples = this.getSamples();
+		if (samples.isEmpty() || !this.isRowSlotHovered(mouseY)) {
+			return null;
+		}
+
+		SamplesLayout layout = this.getSamplesLayout(Minecraft.getInstance().font, samples.size());
+		for (int i = 0; i < layout.visible() && layout.offset() + i < samples.size(); i++) {
+			int x = layout.getSampleX(i);
+			if (mouseX >= x && mouseX < x + 18) {
+				return samples.get(layout.offset() + i);
+			}
+		}
+		return null;
+	}
+
+	private boolean clickSamples(double mouseX, double mouseY) {
+		List<ItemStack> samples = this.getSamples();
+		if (samples.isEmpty() || this.samplesHolder == null || !this.isRowSlotHovered(mouseY)) {
+			return false;
+		}
+
+		SamplesLayout layout = this.getSamplesLayout(Minecraft.getInstance().font, samples.size());
+		if (layout.arrows() && isArrowHovered(layout.leftArrowX(), mouseX)) {
+			EditorSamples.setOffset(this.samplesHolder, Math.max(0, layout.offset() - 1));
+			return true;
+		}
+		if (layout.arrows() && isArrowHovered(layout.rightArrowX(), mouseX)) {
+			EditorSamples.setOffset(this.samplesHolder, Math.min(samples.size() - layout.visible(), layout.offset() + 1));
+			return true;
+		}
+
+		ItemStack sample = this.getSampleAt(mouseX, mouseY);
+		if (sample == null) {
+			return false;
+		}
+		EditorSamples.toggle(this.samplesHolder, sample);
+		return true;
+	}
+
+	@Nullable
+	private ItemStack getHolderStackAt(double mouseX, double mouseY) {
+		if (this.samplesHolder == null || this.icon == null || !this.isRowSlotHovered(mouseY)) {
+			return null;
+		}
+		int x = this.getIconX();
+		if (mouseX < x || mouseX >= x + 16) {
+			return null;
+		}
+		return this.samplesHolder.getItemOrTag().left()
+				.filter((cachedItem) -> !EditorItems.isUnknown(cachedItem))
+				.map((cachedItem) -> ItemStackUtils.create(cachedItem.getItem()))
+				.orElse(null);
+	}
+
+	@Override
+	@Nullable
+	public List<Component> getClippedTooltip(int mouseX, int mouseY) {
+		ItemStack holderStack = this.getHolderStackAt(mouseX, mouseY);
+		if (holderStack != null) {
+			return Screen.getTooltipFromItem(Minecraft.getInstance(), holderStack);
+		}
+
+		ItemStack sample = this.getSampleAt(mouseX, mouseY);
+		if (sample == null || this.samplesHolder == null) {
+			return super.getClippedTooltip(mouseX, mouseY);
+		}
+
+		List<Component> tooltip = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), sample));
+		boolean active = EditorSamples.isActive(this.samplesHolder, sample);
+		tooltip.add(InventoryParticles.text(active ? "editor.sample.unuse" : "editor.sample.use").withStyle(ChatFormatting.YELLOW));
+		return tooltip;
+	}
+
+	private record SamplesLayout(int start, int leftArrowX, int iconsX, int rightArrowX, int endX, int offset, int visible, boolean arrows) {
+
+		private int getSampleX(int index) {
+			return this.iconsX + index * 18;
+		}
 	}
 
 	public static RowIcon itemIcon(ParticleHolder holder) {
@@ -109,6 +278,10 @@ public class GroupRowWidget extends FieldRowWidget {
 		}
 		if (!this.isMouseOver(mouseX, mouseY)) {
 			return false;
+		}
+
+		if (this.clickSamples(mouseX, mouseY)) {
+			return true;
 		}
 
 		this.expanded = !this.expanded;

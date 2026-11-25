@@ -80,6 +80,9 @@ public class ConfigFieldsBuilder {
 			Scope fieldScope = indent == 0 ? new Scope(ROOT_KEYS.get(name), scope.locked()) : scope;
 
 			this.addField(access, group, indent, fieldPath, fieldScope, getLabel(name));
+			if (object instanceof ParticleHolder holder && name.equals("nbtCondition")) {
+				this.addNbtAction(holder, fieldPath, fieldScope);
+			}
 		}
 	}
 
@@ -208,6 +211,10 @@ public class ConfigFieldsBuilder {
 
 			GroupRowWidget elementGroup = this.createGroup(listGroup, indent + 1, Component.literal("[%s]".formatted(i)), elementPath, elementScope);
 			elementGroup.setIcon(createIcon(element));
+			if (element instanceof ParticleHolder holder) {
+				elementGroup.setSamplesHolder(holder);
+				elementGroup.addAction(FieldAction.pickSamples(() -> ItemSelectionScreen.openSamples(holder, this.getItemsIndex())));
+			}
 			if (!this.isDisabled(elementScope)) {
 				this.addTexturePickAction(elementGroup, element, sync);
 
@@ -235,6 +242,16 @@ public class ConfigFieldsBuilder {
 			}
 
 			this.walkObject(element, elementGroup, indent + 2, elementPath, elementScope);
+		}
+	}
+
+	private void addNbtAction(ParticleHolder holder, String path, Scope scope) {
+		boolean editable = !this.isDisabled(scope);
+		for (FieldRowWidget row : this.rows) {
+			if (row instanceof GroupRowWidget group && group.getKey().equals(path)) {
+				group.addPermanentAction(FieldAction.editNbt(() -> ScreenUtils.set(new NbtConditionsScreen(ScreenUtils.current(), holder, editable, this.onChange))));
+				return;
+			}
 		}
 	}
 
@@ -269,12 +286,16 @@ public class ConfigFieldsBuilder {
 
 	private void openItemPicker(@Nullable Item initial, Consumer<Item> onPick) {
 		Screen parent = ScreenUtils.current();
-		ItemSelectionScreen screen = new ItemSelectionScreen(parent, InventoryParticles.text("editor.items.select_one"), EditorItemsIndex.create(), false, false, (item) -> {
+		ItemSelectionScreen screen = new ItemSelectionScreen(parent, InventoryParticles.text("editor.items.select_one"), this.getItemsIndex(), false, false, (item) -> {
 			onPick.accept(item);
 			ScreenUtils.set(parent);
 		});
 		screen.setInitialItem(initial);
 		ScreenUtils.set(screen);
+	}
+
+	private EditorItemsIndex getItemsIndex() {
+		return this.edited == null ? EditorItemsIndex.create() : this.edited.getSession().getItemsIndex();
 	}
 
 	@Nullable

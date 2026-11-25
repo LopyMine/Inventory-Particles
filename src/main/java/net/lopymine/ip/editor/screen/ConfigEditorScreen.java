@@ -10,12 +10,15 @@ import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.field.*;
+import net.lopymine.ip.editor.nbt.*;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
+import net.lopymine.ip.element.predicate.nbt.NbtSpawnPredicate;
 import net.lopymine.ip.editor.widget.*;
 import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.utils.ScreenUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -24,7 +27,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.*;
-import net.minecraft.util.Mth;
+import net.minecraft.util.*;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +55,10 @@ public class ConfigEditorScreen extends EditorScreen {
 	private Button copyHoldersButton;
 	private Button tooltipsButton;
 	private EditBox tickRateWidget;
+
+	@Nullable
+	private NbtSpawnPredicate.Evaluation nbtEvaluation;
+	private long nbtEvaluationTime;
 
 	private boolean copyWithHolders;
 	private int activeHolderIndex;
@@ -259,7 +266,46 @@ public class ConfigEditorScreen extends EditorScreen {
 
 	private void updatePreviewSource() {
 		this.previewHolder = this.getActiveHolder();
+		this.nbtEvaluation = null;
 		this.renderer.setSource(this.edited.getConfig(), this.previewHolder == null ? List.of() : List.of(this.previewHolder));
+	}
+
+	private NbtSpawnPredicate.Evaluation getNbtEvaluation(ParticleHolder holder) {
+		long now = Util.getMillis();
+		long interval = 250L;
+		if (this.nbtEvaluation == null || now - this.nbtEvaluationTime > interval) {
+			this.nbtEvaluation = new NbtSpawnPredicate(holder.getName(), holder.getNbtCondition(), holder.getMatch()).evaluate(this.getPreviewStack());
+			this.nbtEvaluationTime = now;
+		}
+		return this.nbtEvaluation;
+	}
+
+	private void renderNbtStatus(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+		ParticleHolder holder = this.getActiveHolder();
+		if (holder == null || holder.getNbtCondition().isEmpty()) {
+			return;
+		}
+
+		List<Component> tooltip = new ArrayList<>();
+		Component text;
+		NbtSpawnPredicate.Evaluation evaluation = this.getNbtEvaluation(holder);
+		if (evaluation.matched()) {
+			text = InventoryParticles.text("editor.nbt.status.matched").withStyle(ChatFormatting.GREEN);
+			tooltip.add(InventoryParticles.text("editor.nbt.status.matched.tooltip"));
+		} else {
+			text = InventoryParticles.text("editor.nbt.status.not_matched").withStyle(ChatFormatting.RED);
+			tooltip.add(InventoryParticles.text("editor.nbt.status.not_matched.tooltip"));
+			int maxReasons = 8;
+			evaluation.reasons().stream().limit(maxReasons).forEach((reason) -> tooltip.add(Component.literal("• " + reason).withStyle(ChatFormatting.GRAY)));
+		}
+
+		int x = this.previewX + 6;
+		int y = this.previewY + this.previewHeight - 14;
+		context.text(this.font, text, x, y, -1);
+
+		if (mouseX >= x && mouseX <= x + this.font.width(text) && mouseY >= y - 2 && mouseY <= y + this.font.lineHeight) {
+			CursorTooltipPositioner.render(context, tooltip, mouseX, mouseY);
+		}
 	}
 
 	private void refreshPreviewHolder() {
@@ -420,6 +466,10 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private ItemStack getPreviewStack() {
+		ItemStack sample = EditorSamples.get(this.getActiveHolder());
+		if (sample != null) {
+			return sample;
+		}
 		CachedItem item = this.getPreviewItem();
 		return item == null || EditorItems.isUnknown(item) ? ItemStack.EMPTY : ItemStackUtils.create(item.getItem());
 	}
@@ -525,6 +575,8 @@ public class ConfigEditorScreen extends EditorScreen {
 		this.renderer.advance(this.itemX, this.itemY, stack);
 		this.renderer.render(context);
 		context.disableScissor();
+
+		this.renderNbtStatus(context, mouseX, mouseY);
 
 		this.extractTooltip(context, mouseX, mouseY);
 	}

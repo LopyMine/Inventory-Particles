@@ -1,10 +1,12 @@
 package net.lopymine.ip.editor.screen;
 
 import java.util.*;
-import java.util.function.Consumer;
+import java.util.function.*;
 import lombok.Setter;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.editor.EditorItemsIndex;
+import net.lopymine.ip.config.particle.ParticleHolder;
+import net.lopymine.ip.editor.*;
+import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.editor.widget.*;
 import net.lopymine.ip.utils.*;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
@@ -19,7 +21,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.*;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
@@ -46,10 +50,18 @@ public class ItemSelectionScreen extends EditorScreen {
 	private final Set<Item> selectedItems;
 	@Nullable
 	private final Consumer<Set<Item>> onConfirm;
+	@Nullable
+	private final Consumer<List<ItemStack>> onConfirmStacks;
+
+	private final Map<Item, ItemStack> stacks = new IdentityHashMap<>();
+	private final Set<ItemStack> selection = new LinkedHashSet<>();
 
 	@Setter
 	@Nullable
 	private Item initialItem;
+	@Setter
+	@Nullable
+	private Predicate<ItemStack> stackHighlight;
 
 	private EditBox searchWidget;
 	@Nullable
@@ -59,8 +71,10 @@ public class ItemSelectionScreen extends EditorScreen {
 	private DropdownWidget sourceWidget;
 	@Nullable
 	private Set<Item> inventoryItems;
+	@Nullable
+	private List<ItemStack> inventoryStacks;
 
-	private int source = SOURCE_ALL;
+	private int source;
 	private boolean showWithParticles = true;
 	private ItemGridWidget gridWidget;
 	private Button confirmButton;
@@ -74,6 +88,8 @@ public class ItemSelectionScreen extends EditorScreen {
 		this.onPick = onPick;
 		this.selectedItems = null;
 		this.onConfirm = null;
+		this.onConfirmStacks = null;
+		this.source = SOURCE_ALL;
 	}
 
 	public ItemSelectionScreen(@Nullable Screen parent, Component title, EditorItemsIndex index, Set<Item> selectedItems, Consumer<Set<Item>> onConfirm) {
@@ -85,6 +101,38 @@ public class ItemSelectionScreen extends EditorScreen {
 		this.onPick = null;
 		this.selectedItems = selectedItems;
 		this.onConfirm = onConfirm;
+		this.onConfirmStacks = null;
+		this.source = SOURCE_ALL;
+		for (Item item : selectedItems) {
+			this.selection.add(this.getStack(item));
+		}
+	}
+
+	public ItemSelectionScreen(@Nullable Screen parent, Component title, EditorItemsIndex index, List<ItemStack> selectedStacks, Consumer<List<ItemStack>> onConfirm) {
+		super(title);
+		this.parent = parent;
+		this.index = index;
+		this.onlyWithParticles = false;
+		this.highlightExisting = false;
+		this.onPick = null;
+		this.selectedItems = null;
+		this.onConfirm = null;
+		this.onConfirmStacks = onConfirm;
+		this.source = SOURCE_INVENTORY;
+		this.selection.addAll(selectedStacks);
+	}
+
+	public static void openSamples(ParticleHolder holder, EditorItemsIndex index) {
+		Screen parent = ScreenUtils.current();
+		ItemSelectionScreen screen = new ItemSelectionScreen(parent, InventoryParticles.text("editor.sample.title"), index, EditorSamples.getAll(holder), (stacks) -> {
+			EditorSamples.setAll(holder, stacks);
+			ScreenUtils.set(parent);
+		});
+		screen.setStackHighlight((stack) -> holder.getItemOrTag().map(
+				(cachedItem) -> !EditorItems.isUnknown(cachedItem) && stack.is(cachedItem.getItem()),
+				(tag) -> stack.is(TagKey.create(Registries.ITEM, tag))
+		));
+		ScreenUtils.set(screen);
 	}
 
 	@Override
@@ -122,12 +170,12 @@ public class ItemSelectionScreen extends EditorScreen {
 				gridTop + (gridBottom - gridTop - gridHeight) / 2,
 				gridWidth,
 				gridHeight,
-				(item) -> this.highlightExisting && this.index.hasParticles(item),
-				this::getItemTooltip,
-				(item) -> this.updateConfirmButton()
+				this::isHighlighted,
+				this::getTooltip,
+				(stack) -> this.onSelectionChanged()
 		);
-		if (this.selectedItems != null) {
-			this.gridWidget.setMultiSelection(this.selectedItems);
+		if (this.isMultiSelection()) {
+			this.gridWidget.setMultiSelection(this.selection);
 		}
 		this.addRenderableWidget(this.gridWidget);
 
@@ -147,10 +195,42 @@ public class ItemSelectionScreen extends EditorScreen {
 		this.gridWidget.setOverlay(this.sourceWidget);
 
 		this.updateItems();
-		if (this.selectedItems == null && this.initialItem != null) {
-			this.gridWidget.setSelectedEntry(this.initialItem);
+		if (!this.isMultiSelection() && this.initialItem != null) {
+			this.gridWidget.setSelectedEntry(this.getStack(this.initialItem));
 			this.updateConfirmButton();
 		}
+	}
+
+	private boolean isStacksMode() {
+		return this.onConfirmStacks != null;
+	}
+
+	private boolean isMultiSelection() {
+		return this.selectedItems != null || this.isStacksMode();
+	}
+
+	private ItemStack getStack(Item item) {
+		return this.stacks.computeIfAbsent(item, ItemStackUtils::create);
+	}
+
+	private ItemStack resolve(ItemStack stack) {
+		if (!this.isStacksMode()) {
+			return stack;
+		}
+		for (ItemStack selected : this.selection) {
+			if (isSameStack(selected, stack)) {
+				return selected;
+			}
+		}
+		return stack;
+	}
+
+	private static boolean isSameStack(ItemStack first, ItemStack second) {
+		//? if >=1.20.5 {
+		return ItemStack.isSameItemSameComponents(first, second);
+		//?} else {
+		/*return ItemStack.isSameItemSameTags(first, second);
+		*///?}
 	}
 
 	private List<Component> getSourceLabels() {
@@ -203,17 +283,35 @@ public class ItemSelectionScreen extends EditorScreen {
 	private Set<Item> getInventoryItems() {
 		if (this.inventoryItems == null) {
 			this.inventoryItems = Collections.newSetFromMap(new IdentityHashMap<>());
+			for (ItemStack stack : this.getInventoryStacks()) {
+				this.inventoryItems.add(stack.getItem());
+			}
+		}
+		return this.inventoryItems;
+	}
+
+	private List<ItemStack> getInventoryStacks() {
+		if (this.inventoryStacks == null) {
+			this.inventoryStacks = new ArrayList<>();
 
 			LocalPlayer player = Minecraft.getInstance().player;
 			Inventory inventory = player == null ? null : player.getInventory();
 			for (int slot = 0; inventory != null && slot < inventory.getContainerSize(); slot++) {
 				ItemStack stack = inventory.getItem(slot);
-				if (!stack.isEmpty()) {
-					this.inventoryItems.add(stack.getItem());
+				if (stack.isEmpty() || this.inventoryStacks.stream().anyMatch((other) -> isSameStack(other, stack))) {
+					continue;
 				}
+				this.inventoryStacks.add(this.resolve(stack.copyWithCount(1)));
 			}
 		}
-		return this.inventoryItems;
+		return this.inventoryStacks;
+	}
+
+	private boolean matchesQuery(ItemStack stack, String query) {
+		if (query.isEmpty()) {
+			return true;
+		}
+		return this.index.getId(stack.getItem()).toString().contains(query) || stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(query);
 	}
 
 	//? if >=1.21.11 {
@@ -263,6 +361,20 @@ public class ItemSelectionScreen extends EditorScreen {
 	}
 	*///?}
 
+	private boolean isHighlighted(ItemStack stack) {
+		if (this.stackHighlight != null) {
+			return this.stackHighlight.test(stack);
+		}
+		return this.highlightExisting && this.index.hasParticles(stack.getItem());
+	}
+
+	private List<Component> getTooltip(ItemStack stack) {
+		if (this.isStacksMode()) {
+			return Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
+		}
+		return this.getItemTooltip(stack.getItem());
+	}
+
 	private List<Component> getItemTooltip(Item item) {
 		List<Component> tooltip = new ArrayList<>();
 		tooltip.add(item.getName(ItemStackUtils.create(item)));
@@ -280,32 +392,60 @@ public class ItemSelectionScreen extends EditorScreen {
 	}
 
 	private void updateItems() {
-		List<Item> items = this.index.search(this.searchWidget.getValue(), this.onlyWithParticles).stream()
+		if (this.isStacksMode() && this.source == SOURCE_INVENTORY) {
+			String query = this.searchWidget.getValue().toLowerCase(Locale.ROOT).trim();
+			List<ItemStack> entries = new ArrayList<>();
+			for (ItemStack selected : this.selection) {
+				if (!this.getInventoryStacks().contains(selected)) {
+					entries.add(selected);
+				}
+			}
+			entries.addAll(this.getInventoryStacks());
+			this.gridWidget.setEntries(entries.stream().filter((stack) -> this.matchesQuery(stack, query)).toList());
+			return;
+		}
+
+		List<ItemStack> entries = this.index.search(this.searchWidget.getValue(), this.onlyWithParticles).stream()
 				.filter(this::matchesSource)
 				.filter((item) -> this.showWithParticles || !this.index.hasParticles(item))
+				.map((item) -> this.resolve(this.getStack(item)))
 				.toList();
-		this.gridWidget.setEntries(items);
+		this.gridWidget.setEntries(entries);
+	}
+
+	private void onSelectionChanged() {
+		if (this.selectedItems != null) {
+			this.selectedItems.clear();
+			for (ItemStack stack : this.selection) {
+				this.selectedItems.add(stack.getItem());
+			}
+		}
+		this.updateConfirmButton();
 	}
 
 	private void updateConfirmButton() {
-		if (this.selectedItems != null) {
+		if (this.isMultiSelection()) {
 			this.confirmButton.active = true;
-			this.confirmButton.setMessage(InventoryParticles.text("editor.items.apply", this.selectedItems.size()));
+			this.confirmButton.setMessage(InventoryParticles.text("editor.items.apply", this.selection.size()));
 			return;
 		}
 		this.confirmButton.active = this.gridWidget.getSelectedEntry() != null;
 	}
 
 	private void confirm() {
+		if (this.onConfirmStacks != null) {
+			this.onConfirmStacks.accept(new ArrayList<>(this.selection));
+			return;
+		}
 		if (this.selectedItems != null && this.onConfirm != null) {
 			this.onConfirm.accept(this.selectedItems);
 			return;
 		}
-		Item item = this.gridWidget.getSelectedEntry();
-		if (item == null || this.onPick == null) {
+		ItemStack stack = this.gridWidget.getSelectedEntry();
+		if (stack == null || this.onPick == null) {
 			return;
 		}
-		this.onPick.accept(item);
+		this.onPick.accept(stack.getItem());
 	}
 
 	@Override

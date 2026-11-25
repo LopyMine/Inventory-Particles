@@ -14,6 +14,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.*;
 import org.jetbrains.annotations.*;
+import org.slf4j.helpers.MessageFormatter;
 
 @Getter
 @Setter
@@ -21,45 +22,68 @@ import org.jetbrains.annotations.*;
 @ExtensionMethod(ItemExtension.class)
 public class NbtSpawnPredicate implements ISpawnPredicate {
 
+	private static final ThreadLocal<List<String>> REASONS = new ThreadLocal<>();
+
 	private String particleName;
 	private HashSet<NbtNode> nodes;
 	private NbtNodeMatch match;
+
+	@Nullable
+	public static CompoundTag encode(ItemStack stack) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player == null || stack.isEmpty()) {
+			return null;
+		}
+		//? if >=1.21 {
+		Tag nbt = ItemStack.CODEC.encodeStart(player.registryAccess().createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
+		return nbt instanceof CompoundTag root ? root : null;
+		//?} else {
+		/*return stack.save(new CompoundTag());
+		*///?}
+	}
+
+	public Evaluation evaluate(ItemStack stack) {
+		List<String> reasons = new ArrayList<>();
+		REASONS.set(reasons);
+		try {
+			return new Evaluation(this.test(stack), reasons);
+		} finally {
+			REASONS.remove();
+		}
+	}
 
 	@Override
 	public boolean test(ItemStack stack) {
 		if (this.nodes.isEmpty()) {
 			return true;
 		}
-		
+
 		try {
-			Minecraft client = Minecraft.getInstance();
-			LocalPlayer player = client.player;
-			if (player == null) {
+			if (Minecraft.getInstance().player == null) {
 				return false;
 			}
 
-			//? if >=1.21 {
-			Tag nbt = ItemStack.CODEC.encodeStart(player.registryAccess().createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow();
-			if (!(nbt instanceof CompoundTag root)) {
+			CompoundTag root = encode(stack);
+			if (root == null) {
 				this.debugLog(null, DebugLogReason.ENCODED_WRONG_ROOT, stack.getItem().getStringName());
 				return false;
 			}
-			//?} else {
-			/*CompoundTag root = stack.save(new CompoundTag());
-			*///?}
 
 			int success = 0;
 			List<DebugNbtPath> successPaths = new ArrayList<>();
 
 			for (NbtNode node : this.nodes) {
-				Tag element = root.get(node.getName());
-				if (element == null) {
+				DebugNbtPath debugNbtPath = DebugNbtPath.create(node);
+				Tag element = getChild(root, node);
+				ReadResult readResult;
+				if (element != null) {
+					readResult = this.readElementByType(element, node, debugNbtPath);
+				} else if (isSatisfiedWhenMissing(node)) {
+					readResult = ReadResult.SUCCESS;
+				} else {
 					this.debugLog(null, DebugLogReason.NO_SUCH_ELEMENT_IN_ROOT, node.getName());
 					continue;
 				}
-
-				DebugNbtPath debugNbtPath = DebugNbtPath.create(node);
-				ReadResult readResult = this.readElementByType(element, node, debugNbtPath);
 				if (readResult == ReadResult.SUCCESS) {
 					if (this.match == NbtNodeMatch.ANY) {
 						this.debugLog(debugNbtPath, DebugLogReason.MATCH);
@@ -90,8 +114,6 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 	}
 
 	private ReadResult readElementByType(Tag element, NbtNode node, @NotNull DebugNbtPath debugNbtPath) {
-		boolean debugLog = InventoryParticlesConfig.getInstance().getMainConfig().isDebugModeEnabled();
-
 		List<String> checkValues = node.getCheckValue().orElse(new ArrayList<>());
 		List<NbtNode> nodes = node.getNext().orElse(new ArrayList<>());
 
@@ -104,9 +126,8 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 			};
 			if (rightType) {
 				return ReadResult.SUCCESS;
-			} else if (debugLog) {
-				this.debugLog(debugNbtPath, DebugLogReason.TYPE_MISMATCH, node.getName(), element.getId(), node.getType().getId());
 			}
+			this.debugLog(debugNbtPath, DebugLogReason.TYPE_MISMATCH, node.getName(), element.getId(), node.getType().getId());
 			return ReadResult.FAILED;
 		}
 
@@ -183,8 +204,11 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 			switch (node.getType()) {
 				case OBJECT -> {
 					if (element instanceof CompoundTag nbt) {
-						Tag nextElement = nbt.get(nextNode.getName());
+						Tag nextElement = getChild(nbt, nextNode);
 						if (nextElement == null) {
+							if (isSatisfiedWhenMissing(nextNode)) {
+								return ReadResult.SUCCESS;
+							}
 							//? if >=1.21.5 {
 							Set<String> set = nbt.keySet();
 							//?} else {
@@ -225,11 +249,44 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 		return bl && valueCheckedIfPresent ? ReadResult.SUCCESS : ReadResult.FAILED;
 	}
 
+	@Nullable
+	private static Tag getChild(CompoundTag compound, NbtNode node) {
+		return NbtNode.GROUP_NAME.equals(node.getName()) ? compound : compound.get(node.getName());
+	}
+
+	public static boolean isSatisfiedWhenMissing(NbtNode node) {
+		if (node.getCheckValue().map((values) -> !values.isEmpty()).orElse(false)) {
+			return false;
+		}
+		List<NbtNode> next = node.getNext().orElse(List.of());
+		if (next.isEmpty()) {
+			return false;
+		}
+		return switch (node.getNextMatchType()) {
+			case NONE -> true;
+			case ALL -> next.stream().allMatch(NbtSpawnPredicate::isSatisfiedWhenMissing);
+			case ANY -> next.stream().anyMatch(NbtSpawnPredicate::isSatisfiedWhenMissing);
+		};
+	}
+
 	private void debugLog(@Nullable DebugNbtPath debugNbtPath, DebugLogReason reason, Object... objects) {
-		if (!InventoryParticlesConfig.getInstance().getMainConfig().isNbtDebugModeEnabled()) {
+		List<String> reasons = REASONS.get();
+		boolean log = InventoryParticlesConfig.getInstance().getMainConfig().isNbtDebugModeEnabled();
+		if (!log && reasons == null) {
 			return;
 		}
-		reason.debug(this.particleName, debugNbtPath, objects);
+
+		String message = reason.format(debugNbtPath, objects);
+		if (reasons != null && reason != DebugLogReason.MATCH) {
+			reasons.add(message);
+		}
+		if (log) {
+			reason.log(this.particleName, message);
+		}
+	}
+
+	public record Evaluation(boolean matched, List<String> reasons) {
+
 	}
 
 	private enum DebugLogReason {
@@ -257,15 +314,19 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 			this.message = message;
 		}
 
-		public void debug(String particleName, @Nullable DebugNbtPath path, Object... objects) {
+		public String format(@Nullable DebugNbtPath path, Object... objects) {
 			String string = this.message + (path == null ? ("") : (" Path: %s".formatted(path.toString())));
 			if (path != null) {
 				path.back();
 			}
+			return MessageFormatter.arrayFormat(string, objects).getMessage();
+		}
+
+		public void log(String particleName, String message) {
 			if (this == MATCH) {
-				InventoryParticlesClient.LOGGER.info("[%s] %s".formatted(particleName, string), objects);
+				InventoryParticlesClient.LOGGER.info("[{}] {}", particleName, message);
 			} else {
-				InventoryParticlesClient.LOGGER.error("[%s] %s".formatted(particleName, string), objects);
+				InventoryParticlesClient.LOGGER.error("[{}] {}", particleName, message);
 			}
 		}
 	}

@@ -38,6 +38,14 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 		return new FieldAction("⌕", "editor.field.action.pick_item", action);
 	}
 
+	public static FieldAction pickSamples(Runnable action) {
+		return new FieldAction("◉", "editor.field.action.pick_samples", action);
+	}
+
+	public static FieldAction editNbt(Runnable action) {
+		return new FieldAction("⌗", "editor.field.action.edit_nbt", action);
+	}
+
 	public static FieldAction delete(Runnable action) {
 		return new FieldAction("✕", "editor.field.action.delete", action);
 	}
