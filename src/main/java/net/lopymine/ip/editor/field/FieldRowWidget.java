@@ -1,6 +1,7 @@
 package net.lopymine.ip.editor.field;
 
 import java.util.*;
+import java.util.function.Supplier;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorTooltips;
@@ -41,7 +42,7 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 	protected final GroupRowWidget group;
 	protected final Component label;
 
-	private final Map<AbstractWidget, List<Component>> tooltips = new IdentityHashMap<>();
+	private final Map<AbstractWidget, Supplier<List<Component>>> tooltips = new IdentityHashMap<>();
 	private final List<Button> actions = new ArrayList<>();
 	private final Set<Button> permanentActions = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -186,6 +187,10 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 	}
 
 	protected void setTooltip(AbstractWidget widget, List<Component> tooltip) {
+		this.tooltips.put(widget, () -> tooltip);
+	}
+
+	protected void setTooltip(AbstractWidget widget, Supplier<List<Component>> tooltip) {
 		this.tooltips.put(widget, tooltip);
 	}
 
@@ -196,13 +201,13 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 			return null;
 		}
 
-		for (Map.Entry<AbstractWidget, List<Component>> entry : this.tooltips.entrySet()) {
+		for (Map.Entry<AbstractWidget, Supplier<List<Component>>> entry : this.tooltips.entrySet()) {
 			AbstractWidget widget = entry.getKey();
 			if (!widget.visible || widget instanceof NumberScrollWidget scrollWidget && scrollWidget.isScrolling()) {
 				continue;
 			}
 			if (mouseX >= widget.getX() && mouseX <= widget.getX() + widget.getWidth() && mouseY >= widget.getY() && mouseY <= widget.getY() + widget.getHeight()) {
-				return entry.getValue();
+				return entry.getValue().get();
 			}
 		}
 

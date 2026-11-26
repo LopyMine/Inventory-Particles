@@ -3,7 +3,7 @@ package net.lopymine.ip.editor.screen;
 import java.util.*;
 import java.util.function.Consumer;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.editor.EditorSpriteSources.Source;
+import net.lopymine.ip.editor.EditorSpriteSources.*;
 import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
 import net.lopymine.ip.editor.widget.*;
 import net.lopymine.ip.utils.WidgetUtils;
@@ -25,25 +25,36 @@ public class SpriteSelectionScreen extends EditorScreen {
 
 	@Nullable
 	private final Screen parent;
-	private final List<Source> sources;
+	@Nullable
+	private final Workspace workspace;
 	@Nullable
 	private final SpriteChoice initial;
 	@Nullable
 	private final Set<SpriteChoice> selectedSprites;
 	private final Consumer<List<SpriteChoice>> onConfirm;
 
+	private List<Source> sources;
+
 	private EditBox searchWidget;
 	private Button sourceButton;
 	private DropdownWidget sourceWidget;
 	private SpriteGridWidget gridWidget;
 	private Button confirmButton;
+	@Nullable
+	private Button reloadButton;
 
 	private int source;
+	private boolean reloading;
 
 	public SpriteSelectionScreen(@Nullable Screen parent, List<Source> sources, @Nullable SpriteChoice initial, boolean multiple, Consumer<List<SpriteChoice>> onConfirm) {
-		super(InventoryParticles.text("editor.sprites.title"));
+		this(parent, InventoryParticles.text("editor.sprites.title"), sources, null, initial, multiple, onConfirm);
+	}
+
+	public SpriteSelectionScreen(@Nullable Screen parent, Component title, List<Source> sources, @Nullable Workspace workspace, @Nullable SpriteChoice initial, boolean multiple, Consumer<List<SpriteChoice>> onConfirm) {
+		super(title);
 		this.parent = parent;
 		this.sources = sources;
+		this.workspace = workspace;
 		this.initial = initial;
 		this.selectedSprites = multiple ? new LinkedHashSet<>() : null;
 		this.onConfirm = onConfirm;
@@ -95,6 +106,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 				gridWidth,
 				gridHeight,
 				this::getSprite,
+				this::getTexture,
 				(choice) -> this.updateConfirmButton()
 		);
 		if (this.selectedSprites != null) {
@@ -103,12 +115,34 @@ public class SpriteSelectionScreen extends EditorScreen {
 		this.addRenderableWidget(this.gridWidget);
 
 		int y = gridBottom + offset;
+		int buttons = this.workspace == null ? 2 : 4;
+		int bottomWidth = Math.min(maxButtonWidth, (gridWidth - buttonOffset * (buttons - 1)) / buttons);
+		int bottomX = (this.width - bottomWidth * buttons - buttonOffset * (buttons - 1)) / 2;
+		int bottomStep = bottomWidth + buttonOffset;
+
+		this.reloadButton = null;
+		if (this.workspace != null) {
+			Workspace current = this.workspace;
+			Button folderButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.sprites.open_folder"), (button) -> current.openFolder().run())
+					.bounds(bottomX, y, bottomWidth, buttonHeight)
+					.build());
+			folderButton.setTooltip(Tooltip.create(current.description()));
+			bottomX += bottomStep;
+
+			this.reloadButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.sprites.reload"), (button) -> this.reloadSources())
+					.bounds(bottomX, y, bottomWidth, buttonHeight)
+					.build());
+			this.reloadButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.sprites.reload.tooltip")));
+			this.reloadButton.active = !this.reloading;
+			bottomX += bottomStep;
+		}
+
 		this.confirmButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm())
-				.bounds(this.width / 2 - maxButtonWidth - 2, y, maxButtonWidth, buttonHeight)
+				.bounds(bottomX, y, bottomWidth, buttonHeight)
 				.build());
 
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds(this.width / 2 + 2, y, maxButtonWidth, buttonHeight)
+				.bounds(bottomX + bottomStep, y, bottomWidth, buttonHeight)
 				.build());
 
 		int dropdownY = 24 + buttonHeight;
@@ -121,6 +155,8 @@ public class SpriteSelectionScreen extends EditorScreen {
 			this.gridWidget.setSelectedEntry(this.initial);
 		}
 		this.updateConfirmButton();
+
+		this.addReturnToGameButton();
 	}
 
 	@Nullable
@@ -131,6 +167,39 @@ public class SpriteSelectionScreen extends EditorScreen {
 			}
 		}
 		return null;
+	}
+
+	private Identifier getTexture(SpriteChoice choice) {
+		for (Source source : this.sources) {
+			if (source.atlasId().equals(choice.atlas())) {
+				return source.textures().apply(choice.sprite());
+			}
+		}
+		return choice.sprite();
+	}
+
+	private void reloadSources() {
+		if (this.workspace == null || this.reloading) {
+			return;
+		}
+		this.reloading = true;
+		if (this.reloadButton != null) {
+			this.reloadButton.active = false;
+		}
+		this.workspace.reload().get().whenComplete((sources, throwable) -> {
+			this.reloading = false;
+			if (this.reloadButton != null) {
+				this.reloadButton.active = true;
+			}
+			if (sources == null) {
+				return;
+			}
+			this.sources = sources;
+			this.source = Math.min(this.source, Math.max(0, sources.size() - 1));
+			this.sourceWidget.setOptions(this.sources.stream().map(Source::label).toList(), this.source, this.height - this.sourceWidget.getY());
+			this.sourceButton.setMessage(this.getSourceText());
+			this.updateSprites();
+		});
 	}
 
 	private void selectSource(int source) {

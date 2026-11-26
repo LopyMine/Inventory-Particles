@@ -60,7 +60,7 @@ public class ParticleHolder {
 			return Identifier.read(s.substring(1));
 		}
 		return DataResult.error(() -> "Failed to resolve and item, and tag from string \"%s\"".formatted(s));
-	}, Identifier::toString);
+	}, (tag) -> "#" + tag);
 
 	public static final Codec<ParticleHolder> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			option("name", (Supplier<String>) () -> "UnknownParticle@" + RandomSource.create().nextIntBetweenInclusive(0, 100000), Codec.STRING, ParticleHolder::getName),

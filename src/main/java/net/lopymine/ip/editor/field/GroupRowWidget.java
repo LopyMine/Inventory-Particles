@@ -203,18 +203,18 @@ public class GroupRowWidget extends FieldRowWidget {
 		if (mouseX < x || mouseX >= x + 16) {
 			return null;
 		}
-		return this.samplesHolder.getItemOrTag().left()
-				.filter((cachedItem) -> !EditorItems.isUnknown(cachedItem))
-				.map((cachedItem) -> ItemStackUtils.create(cachedItem.getItem()))
-				.orElse(null);
+		ItemStack stack = EditorItems.getDisplayStack(this.samplesHolder.getItemOrTag());
+		return stack.isEmpty() ? null : stack;
 	}
 
 	@Override
 	@Nullable
 	public List<Component> getClippedTooltip(int mouseX, int mouseY) {
 		ItemStack holderStack = this.getHolderStackAt(mouseX, mouseY);
-		if (holderStack != null) {
-			return Screen.getTooltipFromItem(Minecraft.getInstance(), holderStack);
+		if (holderStack != null && this.samplesHolder != null) {
+			List<Component> tooltip = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), holderStack));
+			this.samplesHolder.getItemOrTag().ifRight((tag) -> tooltip.add(InventoryParticles.text("editor.items.tag", "#" + tag).withStyle(ChatFormatting.GOLD)));
+			return tooltip;
 		}
 
 		ItemStack sample = this.getSampleAt(mouseX, mouseY);
@@ -236,13 +236,16 @@ public class GroupRowWidget extends FieldRowWidget {
 	}
 
 	public static RowIcon itemIcon(ParticleHolder holder) {
-		return (context, x, y) -> holder.getItemOrTag().ifLeft((cachedItem) -> {
-			if (EditorItems.isUnknown(cachedItem)) {
-				EditorItems.renderUnknown(context, x, y);
+		return (context, x, y) -> {
+			ItemStack stack = EditorItems.getDisplayStack(holder.getItemOrTag());
+			if (!stack.isEmpty()) {
+				context.item(stack, x, y);
 				return;
 			}
-			context.item(ItemStackUtils.create(cachedItem.getItem()), x, y);
-		});
+			if (!holder.getItemOrTag().left().map(EditorItems::isNothing).orElse(false)) {
+				EditorItems.renderUnknown(context, x, y);
+			}
+		};
 	}
 
 	public static RowIcon textureIcon(ITexture texture) {

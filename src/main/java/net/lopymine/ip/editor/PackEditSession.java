@@ -6,6 +6,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import java.util.zip.*;
 import lombok.Getter;
@@ -103,10 +104,22 @@ public class PackEditSession {
 		}
 	}
 
-	public void reloadResources() {
+	public CompletableFuture<Void> reloadResources() {
 		if (this.resources != null) {
-			this.resources.reload();
+			return this.resources.reload();
 		}
+		return CompletableFuture.completedFuture(null);
+	}
+
+	public void openWorkFolder(String relativePath) {
+		Path path = this.workFolder.resolve(relativePath);
+		try {
+			Files.createDirectories(path);
+		} catch (IOException e) {
+			InventoryParticlesClient.LOGGER.error("Failed to create folder \"{}\":", path, e);
+			return;
+		}
+		ParticlesPacksManager.openPath(path);
 	}
 
 	public void markDirty() {

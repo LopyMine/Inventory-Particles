@@ -1,5 +1,6 @@
 package net.lopymine.ip.editor.field;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
@@ -12,15 +13,21 @@ import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.config.range.*;
 import net.lopymine.ip.editor.*;
+import net.lopymine.ip.editor.EditorSpriteSources.Source;
+import net.lopymine.ip.editor.EditorSpriteSources.Workspace;
 import net.lopymine.ip.editor.field.FieldValues.Variant;
+import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.editor.screen.*;
 import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
+import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.element.size.*;
 import net.lopymine.ip.element.texture.*;
 import net.lopymine.mossylib.utils.*;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
 
 public class ConfigFieldsBuilder {
@@ -35,6 +42,8 @@ public class ConfigFieldsBuilder {
 			"physics", "physics"
 	);
 
+	private static final Map<ParticleHolder, Item> LAST_ITEMS = new WeakHashMap<>();
+
 	private final FieldsPanelWidget panel;
 	private final Runnable onChange;
 	private final Runnable rebuild;
@@ -47,6 +56,9 @@ public class ConfigFieldsBuilder {
 	private final Map<FieldRowWidget, Runnable> defaultResets = new IdentityHashMap<>();
 	private final Map<FieldRowWidget, Runnable> originalResets = new IdentityHashMap<>();
 	private final List<GroupRowWidget> objectGroups = new ArrayList<>();
+
+	@Nullable
+	private ParticleHolder currentHolder;
 
 	public ConfigFieldsBuilder(FieldsPanelWidget panel, Runnable onChange, Runnable rebuild, @Nullable EditedConfig edited, @Nullable String lockedItemId) {
 		this.panel = panel;
@@ -69,6 +81,10 @@ public class ConfigFieldsBuilder {
 	}
 
 	private void walkObject(Object object, @Nullable GroupRowWidget group, int indent, String path, Scope scope) {
+		ParticleHolder previousHolder = this.currentHolder;
+		if (object instanceof ParticleHolder holder) {
+			this.currentHolder = holder;
+		}
 		for (Field field : FieldAccess.getFields(object.getClass())) {
 			String name = field.getName();
 			if (name.equals("copyVisualFrom")) {
@@ -84,6 +100,7 @@ public class ConfigFieldsBuilder {
 				this.addNbtAction(holder, fieldPath, fieldScope);
 			}
 		}
+		this.currentHolder = previousHolder;
 	}
 
 	private void addField(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {
@@ -105,6 +122,25 @@ public class ConfigFieldsBuilder {
 				return;
 			}
 			this.addValueRow(this.createRangeRow(value, group, indent, label), access, scope, path);
+			return;
+		}
+
+		if (type == Either.class) {
+			this.addItemOrTag(access, group, indent, path, scope, label);
+			return;
+		}
+
+		if (type == DynamicSizeInterpolation.class) {
+			this.addValueRow(this.createInterpolationRow(access, group, indent, label, path.contains(".sizes[")), access, scope, path);
+			return;
+		}
+
+		if (type == ParticleSpawnAreaId.class) {
+			TextRowWidget row = new TextRowWidget(indent, group, label, access, this.onChange);
+			if (!this.isDisabled(scope)) {
+				row.addAction(FieldAction.pickSpawnArea(() -> this.openSpawnAreaPicker(access)));
+			}
+			this.addValueRow(row, access, scope, path);
 			return;
 		}
 
@@ -212,6 +248,7 @@ public class ConfigFieldsBuilder {
 			GroupRowWidget elementGroup = this.createGroup(listGroup, indent + 1, Component.literal("[%s]".formatted(i)), elementPath, elementScope);
 			elementGroup.setIcon(createIcon(element));
 			if (element instanceof ParticleHolder holder) {
+				holder.getItemOrTag().ifRight((tag) -> EditorSamples.prefill(holder, tag, EditorItems.getTagStacks(tag)));
 				elementGroup.setSamplesHolder(holder);
 				elementGroup.addAction(FieldAction.pickSamples(() -> ItemSelectionScreen.openSamples(holder, this.getItemsIndex())));
 			}
@@ -275,10 +312,228 @@ public class ConfigFieldsBuilder {
 		}
 	}
 
+	private void addItemOrTag(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {
+		Either<CachedItem, Identifier> value = getItemOrTag(access);
+		if (value == null) {
+			return;
+		}
+
+		GroupRowWidget itemGroup = this.createGroup(group, indent, label, path, scope);
+		itemGroup.addAction(this.createFieldAction(scope));
+		this.addWholeResets(itemGroup, access, path, scope);
+		this.addRow(itemGroup, scope);
+
+		int itemMode = 0;
+		int tagMode = 1;
+		int nothingMode = 2;
+		ParticleHolder holder = this.currentHolder;
+		int mode = value.map((cachedItem) -> EditorItems.isNothing(cachedItem) ? nothingMode : itemMode, (tag) -> tagMode);
+
+		List<CycleRowWidget.Option> options = List.of(
+				new CycleRowWidget.Option(getLabel("item"), InventoryParticles.text("editor.field.item.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, itemMode, holder)),
+				new CycleRowWidget.Option(getLabel("tag"), InventoryParticles.text("editor.field.tag.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, tagMode, holder)),
+				new CycleRowWidget.Option(getLabel("nothing"), InventoryParticles.text("editor.field.nothing.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, nothingMode, holder))
+		);
+		this.addRow(new CycleRowWidget(indent + 1, itemGroup, getLabel("variant"), options, mode, this.onChange), scope);
+
+		if (mode == itemMode) {
+			TextRowWidget row = new TextRowWidget(indent + 1, itemGroup, getLabel("item"), itemAccess(access), this.onChange);
+			if (!this.isDisabled(scope)) {
+				row.addAction(FieldAction.pickItem(() -> this.openItemPicker(value.left().map(CachedItem::getItem).orElse(null), (item) -> {
+					access.set(Either.left(new CachedItem(item)));
+					this.onChange.run();
+				})));
+			}
+			this.addRow(row, scope);
+		} else if (mode == tagMode) {
+			TextRowWidget row = new TextRowWidget(indent + 1, itemGroup, getLabel("tag"), tagAccess(access), this.onChange);
+			if (!this.isDisabled(scope)) {
+				row.addAction(FieldAction.pickTag(() -> this.openTagPicker(value.right().orElse(null), this.getFilterItem(holder), (tag) -> {
+					access.set(Either.right(tag));
+					this.onChange.run();
+				})));
+			}
+			this.addRow(row, scope);
+		}
+	}
+
+	@Nullable
+	private Item getFilterItem(@Nullable ParticleHolder holder) {
+		if (holder == null) {
+			return null;
+		}
+		ItemStack sample = EditorSamples.get(holder);
+		return sample != null ? sample.getItem() : LAST_ITEMS.get(holder);
+	}
+
+	private void openTagPicker(@Nullable Identifier initial, @Nullable Item filterItem, Consumer<Identifier> onPick) {
+		Screen parent = ScreenUtils.current();
+		ScreenUtils.set(new TagSelectionScreen(parent, initial, filterItem, (tag) -> {
+			onPick.accept(tag);
+			ScreenUtils.set(parent);
+		}));
+	}
+
+	private void setItemOrTagMode(FieldAccess access, int mode, @Nullable ParticleHolder holder) {
+		Either<CachedItem, Identifier> value = getItemOrTag(access);
+		if (value == null) {
+			return;
+		}
+
+		int itemMode = 0;
+		int tagMode = 1;
+		if (mode == itemMode) {
+			List<Item> tagItems = value.right().map(EditorItems::getTagItems).orElse(List.of());
+			access.set(Either.left(new CachedItem(tagItems.isEmpty() ? Items.STONE : tagItems.get(0))));
+		} else if (mode == tagMode) {
+			Item item = value.left().filter((cachedItem) -> !EditorItems.isNothing(cachedItem) && !EditorItems.isUnknown(cachedItem)).map(CachedItem::getItem).orElse(null);
+			Identifier tag = item == null ? null : EditorItems.findNarrowestTag(item);
+			if (item != null && holder != null) {
+				LAST_ITEMS.put(holder, item);
+			}
+			access.set(Either.right(tag != null ? tag : InventoryParticles.parseId("minecraft:logs")));
+		} else {
+			access.set(Either.left(new CachedItem()));
+		}
+		this.rebuild.run();
+	}
+
+	@Nullable
+	@SuppressWarnings("unchecked")
+	private static Either<CachedItem, Identifier> getItemOrTag(FieldAccess access) {
+		return access.get() instanceof Either<?, ?> either ? (Either<CachedItem, Identifier>) either : null;
+	}
+
+	private static FieldAccess itemAccess(FieldAccess access) {
+		return new FieldAccess() {
+			@Override
+			public String name() {
+				return access.name();
+			}
+
+			@Override
+			public Class<?> type() {
+				return CachedItem.class;
+			}
+
+			@Override
+			@Nullable
+			public Object get() {
+				Either<CachedItem, Identifier> value = getItemOrTag(access);
+				return value == null ? null : value.left().orElse(null);
+			}
+
+			@Override
+			public void set(@Nullable Object value) {
+				if (value instanceof CachedItem cachedItem) {
+					access.set(Either.left(cachedItem));
+				}
+			}
+		};
+	}
+
+	private static FieldAccess tagAccess(FieldAccess access) {
+		return new FieldAccess() {
+			@Override
+			public String name() {
+				return access.name();
+			}
+
+			@Override
+			public Class<?> type() {
+				return Identifier.class;
+			}
+
+			@Override
+			@Nullable
+			public Object get() {
+				Either<CachedItem, Identifier> value = getItemOrTag(access);
+				return value == null ? null : value.right().orElse(null);
+			}
+
+			@Override
+			public void set(@Nullable Object value) {
+				if (value instanceof Identifier tag) {
+					access.set(Either.right(tag));
+				}
+			}
+		};
+	}
+
+	private FieldRowWidget createInterpolationRow(FieldAccess access, @Nullable GroupRowWidget group, int indent, Component label, boolean keyframe) {
+		String currentId = access.get() instanceof DynamicSizeInterpolation interpolation ? interpolation.getId() : "";
+		Component description = InventoryParticles.text(keyframe ? "editor.field.interpolation.keyframe.description" : "editor.field.interpolation.group.description").withStyle(ChatFormatting.GRAY);
+
+		List<DynamicSizeInterpolation> values = new ArrayList<>();
+		values.add(DynamicSizeInterpolation.NO_INTERPOLATION);
+		values.addAll(DynamicSizeInterpolation.getRegistered());
+
+		int index = 0;
+		List<CycleRowWidget.Option> options = new ArrayList<>();
+		for (int i = 0; i < values.size(); i++) {
+			DynamicSizeInterpolation value = values.get(i);
+			if (value.getId().equals(currentId)) {
+				index = i;
+			}
+			Component title = value == DynamicSizeInterpolation.NO_INTERPOLATION
+					? InventoryParticles.text(keyframe ? "editor.field.interpolation.inherit" : "editor.field.interpolation.none")
+					: Component.literal(value.getId());
+			options.add(new CycleRowWidget.Option(title, description, () -> access.set(value)));
+		}
+
+		return new CycleRowWidget(indent, group, label, options, index, this.onChange);
+	}
+
+	private void openSpawnAreaPicker(FieldAccess access) {
+		SpriteChoice initial = access.get() instanceof ParticleSpawnAreaId spawnArea ? new SpriteChoice(spawnArea.getId(), EditorSpriteSources.SPAWN_AREAS_ID) : null;
+		Screen parent = ScreenUtils.current();
+		PackEditSession session = this.edited == null ? null : this.edited.getSession();
+		EditorPackResources resources = session == null ? null : session.getResources();
+		Workspace workspace = this.createWorkspace(session, ParticlesPackLayout::spawnAreasFolder, "editor.spawn_areas.open_folder.tooltip", () -> EditorSpriteSources.createSpawnAreas(resources));
+		ScreenUtils.set(new SpriteSelectionScreen(parent, InventoryParticles.text("editor.spawn_areas.title"), EditorSpriteSources.createSpawnAreas(resources), workspace, initial, false, (choices) -> {
+			access.set(new ParticleSpawnAreaId(choices.get(0).sprite()));
+			this.onChange.run();
+			ScreenUtils.set(parent);
+		}));
+	}
+
+	@Nullable
+	private Workspace createWorkspace(@Nullable PackEditSession session, Function<String, String> folder, String descriptionKey, Supplier<List<Source>> sources) {
+		if (session == null) {
+			return null;
+		}
+		String path = folder.apply(session.getNamespace());
+		return new Workspace(
+				InventoryParticles.text(descriptionKey, path),
+				() -> session.openWorkFolder(path),
+				() -> session.reloadResources().thenApply((ignored) -> sources.get())
+		);
+	}
+
+	private void addWholeResets(FieldRowWidget row, FieldAccess access, String path, Scope scope) {
+		if (this.isDisabled(scope)) {
+			return;
+		}
+		this.addReset(row, this.originalResets, this.createReset(access, () -> this.edited == null ? null : this.edited.getOriginalValue(path)), FieldAction::resetOriginal);
+		this.addReset(row, this.defaultResets, this.createReset(access, access::defaultValue), FieldAction::resetDefault);
+	}
+
+	@Nullable
+	private Supplier<List<Component>> createColorDetails(Variant variant) {
+		ParticleHolder holder = this.currentHolder;
+		if (holder == null || !variant.name().equals("nbt_color") && !variant.name().equals("nbt_list_color")) {
+			return null;
+		}
+		boolean list = variant.name().equals("nbt_list_color");
+		return () -> EditorColors.getNbtColorsTooltip(holder, list);
+	}
+
 	private void openSpritePicker(@Nullable SpriteChoice initial, boolean multiple, Consumer<List<SpriteChoice>> onPick) {
 		Screen parent = ScreenUtils.current();
-		EditorPackResources resources = this.edited == null ? null : this.edited.getSession().getResources();
-		ScreenUtils.set(new SpriteSelectionScreen(parent, EditorSpriteSources.create(resources), initial, multiple, (choices) -> {
+		PackEditSession session = this.edited == null ? null : this.edited.getSession();
+		EditorPackResources resources = session == null ? null : session.getResources();
+		Workspace workspace = this.createWorkspace(session, ParticlesPackLayout::particleTexturesFolder, "editor.sprites.open_folder.tooltip", () -> EditorSpriteSources.create(resources));
+		ScreenUtils.set(new SpriteSelectionScreen(parent, InventoryParticles.text("editor.sprites.title"), EditorSpriteSources.create(resources), workspace, initial, multiple, (choices) -> {
 			onPick.accept(choices);
 			ScreenUtils.set(parent);
 		}));
@@ -372,8 +627,8 @@ public class ConfigFieldsBuilder {
 
 		GroupRowWidget variantGroup = this.createGroup(group, indent, label, path, scope);
 		variantGroup.addAction(this.createFieldAction(scope));
+		this.addWholeResets(variantGroup, access, path, scope);
 		this.addRow(variantGroup, scope);
-		this.objectGroups.add(variantGroup);
 
 		FieldRowWidget variantRow = this.createVariantRow(access, variantGroup, indent + 1, getLabel("variant"));
 		if (variantRow != null) {
@@ -408,7 +663,7 @@ public class ConfigFieldsBuilder {
 				}
 				access.set(variant.factory().create());
 				this.rebuild.run();
-			}));
+			}, this.createColorDetails(variant)));
 		}
 
 		return new CycleRowWidget(indent, group, label, options, index, this.onChange);

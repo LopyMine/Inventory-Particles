@@ -8,6 +8,7 @@ import java.util.Map.Entry;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.config.InventoryParticlesConfig;
 import net.lopymine.ip.config.sub.InventoryParticlesMainConfig;
+import net.lopymine.ip.editor.widget.EditorScreen;
 import net.lopymine.ip.element.mod.InventoryCursor;
 import net.lopymine.ip.family.gui.ParticlesLinkingInfo;
 import net.lopymine.ip.renderer.InventoryParticlesRenderer;
@@ -117,7 +118,14 @@ public class ScreenMixin {
 		}
 
 
-		ParticlesLinkingInfo.render(context, this.width - 5 - 8, 5, mouseX, mouseY);
+		int linkingX = this.width - 5 - 8;
+		int linkingY = 5;
+		if (screen instanceof EditorScreen editorScreen && editorScreen.getReturnButton() != null) {
+			int linkingOffset = 4;
+			linkingX = editorScreen.getReturnButton().getX() - 8 - linkingOffset;
+			linkingY = editorScreen.getReturnButton().getY();
+		}
+		ParticlesLinkingInfo.render(context, linkingX, linkingY, mouseX, mouseY);
 		InventoryParticlesRenderer.getInstance().render(context, tickProgress);
 		if (!config.isDebugModeEnabled()) {
 			return;

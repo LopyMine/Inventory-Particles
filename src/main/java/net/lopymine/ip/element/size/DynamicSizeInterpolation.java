@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 @AllArgsConstructor
 public class DynamicSizeInterpolation {
 
-	private static final Map<String, Function<Double, Double>> REGISTERED_INTERPOLATIONS = new HashMap<>();
+	private static final Map<String, Function<Double, Double>> REGISTERED_INTERPOLATIONS = new LinkedHashMap<>();
 	public static final DynamicSizeInterpolation NO_INTERPOLATION = new DynamicSizeInterpolation("shouldn't be registered", (f) -> 1.0D);
 
 	public static final Function<Double, Double> LINEAR_FUNCTION = (f) -> f;
@@ -41,6 +41,12 @@ public class DynamicSizeInterpolation {
 
 		Function<Double, Double> function = REGISTERED_INTERPOLATIONS.get(id);
 		return function == null ? null : new DynamicSizeInterpolation(id, function);
+	}
+
+	public static List<DynamicSizeInterpolation> getRegistered() {
+		List<DynamicSizeInterpolation> list = new ArrayList<>();
+		REGISTERED_INTERPOLATIONS.forEach((id, function) -> list.add(new DynamicSizeInterpolation(id, function)));
+		return list;
 	}
 
 	public double getInterpolated(double first, double second, double progress) {

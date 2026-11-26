@@ -9,6 +9,17 @@ import org.jetbrains.annotations.Nullable;
 public class EditorSamples {
 
 	private static final Map<ParticleHolder, Samples> SAMPLES = new WeakHashMap<>();
+	private static final Map<ParticleHolder, Object> PREFILLED = new WeakHashMap<>();
+
+	public static void prefill(ParticleHolder holder, Object key, Collection<ItemStack> stacks) {
+		if (key.equals(PREFILLED.get(holder))) {
+			return;
+		}
+		PREFILLED.put(holder, key);
+		if (getAll(holder).isEmpty()) {
+			setAll(holder, stacks);
+		}
+	}
 
 	@Nullable
 	public static ItemStack get(@Nullable ParticleHolder holder) {

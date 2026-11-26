@@ -199,6 +199,8 @@ public class ItemSelectionScreen extends EditorScreen {
 			this.gridWidget.setSelectedEntry(this.getStack(this.initialItem));
 			this.updateConfirmButton();
 		}
+
+		this.addReturnToGameButton();
 	}
 
 	private boolean isStacksMode() {

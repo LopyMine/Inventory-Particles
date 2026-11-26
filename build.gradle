@@ -24,7 +24,7 @@ mossyDependencies {
 // 		if (stonecutter.current.version.startsWith("26.1")) {
 //			disable("mossylib")
 //		}
-		//disable("mossylib")
+		disable("mossylib")
 	}
 }
 
@@ -32,9 +32,9 @@ mossyResources {
 	customProperty("mossylib_version", mossylibVersion())
 }
 
-//dependencies {
-//	mossyImplementation("net.lopymine:mossylib:${mossylibVersion()}-${stonecutter.current.project}")
-//}
+dependencies {
+	mossyImplementation("net.lopymine:mossylib:${mossylibVersion()}-${stonecutter.current.project}")
+}
 
 repositories {
 	exclusiveContent {

@@ -73,6 +73,8 @@ public class NameInputScreen extends EditorScreen {
 				.build());
 
 		this.setInitialFocus(this.nameWidget);
+
+		this.addReturnToGameButton();
 	}
 
 	private void confirm() {

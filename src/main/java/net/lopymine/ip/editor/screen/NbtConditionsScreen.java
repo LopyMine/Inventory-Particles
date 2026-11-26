@@ -44,6 +44,7 @@ public class NbtConditionsScreen extends EditorScreen {
 	private NbtConditionsListWidget conditionsWidget;
 	private Button groupButton;
 	private Button ungroupButton;
+	private Button deleteButton;
 	private Button doneButton;
 	private Button previousSlotsButton;
 	private Button nextSlotsButton;
@@ -75,7 +76,9 @@ public class NbtConditionsScreen extends EditorScreen {
 		int buttonHeight = 20;
 		int offset = 6;
 		int gap = 4;
-		int top = 26;
+		int labelY = 26;
+		int labelOffset = 3;
+		int top = labelY + this.font.lineHeight + labelOffset;
 		int slotSize = 20;
 		int arrowWidth = 12;
 
@@ -118,11 +121,6 @@ public class NbtConditionsScreen extends EditorScreen {
 			}
 
 			@Override
-			public void onRemove(Line line) {
-				NbtConditionsScreen.this.removeEntry(line.entry());
-			}
-
-			@Override
 			public void onSelect(Line line) {
 				NbtConditionsScreen.this.select(line);
 			}
@@ -130,21 +128,28 @@ public class NbtConditionsScreen extends EditorScreen {
 		this.conditionsWidget.setSelection(this.selection);
 		this.addRenderableWidget(this.conditionsWidget);
 
-		int halfWidth = (listWidth - gap) / 2;
+		int thirdWidth = (listWidth - gap * 2) / 3;
 		this.groupButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.nbt.group"), (button) -> this.openGroupMenu())
-				.bounds(listX, firstRow, halfWidth, buttonHeight)
+				.bounds(listX, firstRow, thirdWidth, buttonHeight)
 				.build());
 		this.groupButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.nbt.group.tooltip")));
 		this.ungroupButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.nbt.ungroup"), (button) -> this.ungroupSelected())
-				.bounds(listX + halfWidth + gap, firstRow, listWidth - halfWidth - gap, buttonHeight)
+				.bounds(listX + thirdWidth + gap, firstRow, thirdWidth, buttonHeight)
 				.build());
 		this.ungroupButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.nbt.ungroup.tooltip")));
+		int deleteX = listX + (thirdWidth + gap) * 2;
+		this.deleteButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.nbt.delete"), (button) -> this.deleteSelected())
+				.bounds(deleteX, firstRow, listX + listWidth - deleteX, buttonHeight)
+				.build());
+		this.deleteButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.nbt.delete.tooltip")));
 
 		this.doneButton = this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, (button) -> this.onClose())
 				.bounds(listX, secondRow, listWidth, buttonHeight)
 				.build());
 
 		this.refresh();
+
+		this.addReturnToGameButton();
 	}
 
 	private Group getRoot() {
@@ -160,7 +165,12 @@ public class NbtConditionsScreen extends EditorScreen {
 
 	private ItemStack getSample() {
 		ItemStack sample = EditorSamples.get(this.holder);
-		return sample != null ? sample : this.getDefaultStack();
+		if (sample != null) {
+			return sample;
+		}
+		ItemStack defaultStack = this.getDefaultStack();
+		List<ItemStack> samples = EditorSamples.getAll(this.holder);
+		return defaultStack.isEmpty() && !samples.isEmpty() ? samples.get(0) : defaultStack;
 	}
 
 	private List<Slot> getSlots() {
@@ -176,8 +186,10 @@ public class NbtConditionsScreen extends EditorScreen {
 	}
 
 	private boolean isActive(Slot slot) {
-		ItemStack active = EditorSamples.get(this.holder);
-		return slot.isDefault() ? active == null : active == slot.stack();
+		if (slot.isDefault()) {
+			return EditorSamples.get(this.holder) == null;
+		}
+		return this.getSample() == slot.stack();
 	}
 
 	private boolean isOverSlots(double mouseX, double mouseY) {
@@ -254,6 +266,7 @@ public class NbtConditionsScreen extends EditorScreen {
 	private void updateButtons() {
 		this.groupButton.active = this.editable && NbtConditionTree.canGroup(this.getRoot(), this.getOrderedSelection());
 		this.ungroupButton.active = this.editable && this.getSelectedGroup() != null;
+		this.deleteButton.active = this.editable && !this.selection.isEmpty();
 	}
 
 	private List<Entry> getOrderedSelection() {
@@ -402,9 +415,12 @@ public class NbtConditionsScreen extends EditorScreen {
 		this.commit();
 	}
 
-	private void removeEntry(Entry entry) {
-		NbtConditionTree.remove(this.getRoot(), entry);
-		this.selection.remove(entry);
+	private void deleteSelected() {
+		Group root = this.getRoot();
+		for (Entry entry : this.getOrderedSelection()) {
+			NbtConditionTree.remove(root, entry);
+		}
+		this.selection.clear();
 		this.commit();
 	}
 
@@ -518,6 +534,7 @@ public class NbtConditionsScreen extends EditorScreen {
 		BackgroundRenderer.drawTransparencyBackground(context, this.conditionsWidget.getX(), this.conditionsWidget.getY(), this.conditionsWidget.getWidth(), this.conditionsWidget.getHeight(), true);
 		int slotSize = 20;
 		BackgroundRenderer.drawTransparencyBackground(context, this.slotsX, this.slotsY, this.slotsWidth, slotSize, true);
+		BackgroundRenderer.drawTransparencyBackground(context, this.treeWidget.getX(), this.doneButton.getY(), this.treeWidget.getWidth(), this.doneButton.getHeight(), true);
 	}
 
 	@Override
@@ -528,9 +545,11 @@ public class NbtConditionsScreen extends EditorScreen {
 
 		this.renderScreen(context, screenMouseX, screenMouseY, deltaTicks);
 		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderLabel(context, InventoryParticles.text("editor.nbt.tree.title"), this.treeWidget);
+		this.renderLabel(context, InventoryParticles.text("editor.nbt.conditions.title"), this.conditionsWidget);
 
 		Slot hoveredSlot = this.renderSlots(context, screenMouseX, screenMouseY);
-		this.renderStatus(context);
+		boolean statusHovered = this.renderStatus(context, screenMouseX, screenMouseY);
 
 		if (this.getRoot().getEntries().isEmpty()) {
 			int hintY = this.conditionsWidget.getY() + LineListWidget.PADDING + LineListWidget.LINE_HEIGHT * 2;
@@ -554,7 +573,16 @@ public class NbtConditionsScreen extends EditorScreen {
 			}
 			tooltip.add(InventoryParticles.text("editor.nbt.item.select").withStyle(ChatFormatting.YELLOW));
 			CursorTooltipPositioner.render(context, tooltip, mouseX, mouseY);
+		} else if (statusHovered) {
+			CursorTooltipPositioner.render(context, List.of(InventoryParticles.text("editor.nbt.status.see_tree")), mouseX, mouseY);
 		}
+	}
+
+	private void renderLabel(GuiGraphicsExtractor context, Component label, AbstractWidget widget) {
+		int labelOffset = 3;
+		int labelIndent = 2;
+		int y = widget.getY() - this.font.lineHeight - labelOffset;
+		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(label, widget.getWidth() - labelIndent)), widget.getX() + labelIndent, y, -1);
 	}
 
 	@Nullable
@@ -579,26 +607,29 @@ public class NbtConditionsScreen extends EditorScreen {
 		return hovered;
 	}
 
-	private void renderStatus(GuiGraphicsExtractor context) {
+	private boolean renderStatus(GuiGraphicsExtractor context, int mouseX, int mouseY) {
 		MutableComponent text = Component.empty();
 		if (!this.editable) {
 			text.append(InventoryParticles.text("editor.nbt.read_only").withStyle(ChatFormatting.GOLD)).append("   ");
 		}
-		if (this.getRoot().getEntries().isEmpty() || this.evaluation == null) {
+		boolean empty = this.getRoot().getEntries().isEmpty() || this.evaluation == null;
+		if (empty) {
 			text.append(InventoryParticles.text("editor.nbt.status.none").withStyle(ChatFormatting.GRAY));
 		} else if (this.evaluation.matched()) {
 			text.append(InventoryParticles.text("editor.nbt.status.matched").withStyle(ChatFormatting.GREEN));
 		} else {
 			text.append(InventoryParticles.text("editor.nbt.status.not_matched").withStyle(ChatFormatting.RED));
-			if (!this.evaluation.reasons().isEmpty()) {
-				text.append(Component.literal(" — " + this.evaluation.reasons().get(0)).withStyle(ChatFormatting.GRAY));
-			}
 		}
 
-		int x = this.treeWidget.getX() + 2;
-		int y = this.doneButton.getY() + (this.doneButton.getHeight() - this.font.lineHeight) / 2 + 1;
-		int width = this.treeWidget.getWidth() - 4;
-		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(text, width)), x, y, -1);
+		int padding = 6;
+		int areaX = this.treeWidget.getX();
+		int areaY = this.doneButton.getY();
+		int areaWidth = this.treeWidget.getWidth();
+		int areaHeight = this.doneButton.getHeight();
+		int y = areaY + (areaHeight - this.font.lineHeight) / 2 + 1;
+		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(text, areaWidth - padding * 2)), areaX + padding, y, -1);
+
+		return !empty && !this.evaluation.matched() && mouseX >= areaX && mouseX < areaX + areaWidth && mouseY >= areaY && mouseY < areaY + areaHeight;
 	}
 
 	@Override

@@ -31,6 +31,7 @@
 
 		"AtlasLoaderMixin",
 		"HandledScreenMixin",
+		"KeyboardHandlerMixin",
 		"MinecraftClientMixin",
 		"ScreenHandlerMixin",
 		"ScreenMixin",

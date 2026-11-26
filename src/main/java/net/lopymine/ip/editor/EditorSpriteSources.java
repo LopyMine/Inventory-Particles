@@ -1,15 +1,36 @@
 package net.lopymine.ip.editor;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.atlas.*;
+import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.mixin.TextureAtlasAccessor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
 public class EditorSpriteSources {
+
+	public static final Identifier SPAWN_AREAS_ID = InventoryParticles.id(ParticleSpawnAreaId.FOLDER_NAME);
+
+	public static List<Source> createSpawnAreas(@Nullable EditorPackResources resources) {
+		Map<Identifier, TextureAtlasSprite> areas = new LinkedHashMap<>();
+		areas.put(ParticleSpawnAreaId.STANDARD_SPAWN_AREA, null);
+		String folder = "%s/%s".formatted(InventoryParticles.MOD_ID, ParticleSpawnAreaId.FOLDER_NAME);
+		ResourceManager manager = resources == null ? Minecraft.getInstance().getResourceManager() : resources.getResourceManager();
+		manager.listResources(folder, (id) -> id.getPath().endsWith(".png")).keySet().forEach((id) -> areas.put(id, null));
+		Function<Identifier, Identifier> textures = resources == null ? Function.identity() : resources::getSpawnAreaTexture;
+		return List.of(new Source(InventoryParticles.text("editor.spawn_areas.source"), SPAWN_AREAS_ID, areas, textures));
+	}
+
+	public static boolean isSpawnArea(Identifier atlasId) {
+		return SPAWN_AREAS_ID.equals(atlasId);
+	}
 
 	public static List<Source> create(@Nullable EditorPackResources resources) {
 		List<Source> sources = new ArrayList<>();
@@ -46,7 +67,14 @@ public class EditorSpriteSources {
 		return sprites;
 	}
 
-	public record Source(Component label, Identifier atlasId, Map<Identifier, TextureAtlasSprite> sprites) {
+	public record Source(Component label, Identifier atlasId, Map<Identifier, TextureAtlasSprite> sprites, Function<Identifier, Identifier> textures) {
+
+		public Source(Component label, Identifier atlasId, Map<Identifier, TextureAtlasSprite> sprites) {
+			this(label, atlasId, sprites, Function.identity());
+		}
+	}
+
+	public record Workspace(Component description, Runnable openFolder, Supplier<CompletableFuture<List<Source>>> reload) {
 
 	}
 }

@@ -95,6 +95,8 @@ public class ConfigSelectionScreen extends EditorScreen {
 				.build());
 
 		this.updateEntries();
+
+		this.addReturnToGameButton();
 	}
 
 	private Component getSearchModeText() {

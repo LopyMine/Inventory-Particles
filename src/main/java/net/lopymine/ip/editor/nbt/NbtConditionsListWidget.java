@@ -47,20 +47,15 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 		Component chip = this.getChip(line);
 		context.text(font, chip, chipX, y, -1);
 
-		int removeArea = 14;
 		int statusWidth = 10;
 		int textX = chipX + font.width(chip) + 4;
-		int textWidth = x + width - removeArea - statusWidth - textX;
+		int textWidth = x + width - statusWidth - textX;
 		context.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(getText(line), Math.max(0, textWidth))), textX, y, -1);
 
 		Boolean result = this.results.get(line.entry());
 		if (result != null) {
 			Component status = Component.literal(result ? "✔" : "✘").withStyle(result ? ChatFormatting.GREEN : ChatFormatting.RED);
-			context.text(font, status, x + width - removeArea - statusWidth, y, -1);
-		}
-
-		if (this.editable && !line.root()) {
-			context.text(font, Component.literal("✕").withStyle(hovered ? ChatFormatting.RED : ChatFormatting.GRAY), x + width - removeArea + 4, y, -1);
+			context.text(font, status, x + width - statusWidth, y, -1);
 		}
 	}
 
@@ -112,11 +107,6 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 	@Override
 	protected List<Component> getLineTooltip(Line line, double localX) {
 		List<Component> tooltip = new ArrayList<>();
-		if (this.editable && !line.root() && this.isRemoveButton(localX)) {
-			tooltip.add(InventoryParticles.text(line.entry() instanceof Group ? "editor.nbt.remove.group" : "editor.nbt.remove").withStyle(ChatFormatting.RED));
-			return tooltip;
-		}
-
 		if (this.isChip(line, localX)) {
 			tooltip.add(this.getChip(line));
 			tooltip.add(InventoryParticles.text(this.getChipDescriptionKey(line)).withStyle(ChatFormatting.GRAY));
@@ -135,7 +125,8 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 		}
 		Boolean result = this.results.get(line.entry());
 		if (result != null) {
-			tooltip.add(InventoryParticles.text(result ? "editor.nbt.result.matched" : "editor.nbt.result.not_matched").withStyle(result ? ChatFormatting.GREEN : ChatFormatting.RED));
+			String key = line.entry() instanceof Group ? "editor.nbt.result.group" : "editor.nbt.result.condition";
+			tooltip.add(InventoryParticles.text(result ? key + ".matched" : key + ".not_matched").withStyle(result ? ChatFormatting.GREEN : ChatFormatting.RED));
 		}
 		if (this.editable && !line.root()) {
 			tooltip.add(InventoryParticles.text("editor.nbt.select.hint").withStyle(ChatFormatting.GRAY));
@@ -167,10 +158,6 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 
 	@Override
 	protected boolean onLineClicked(Line line, double localX, int button) {
-		if (this.editable && !line.root() && this.isRemoveButton(localX)) {
-			this.listener.onRemove(line);
-			return true;
-		}
 		if (this.editable && this.isChip(line, localX) && !(line.entry() instanceof Raw)) {
 			this.listener.onChip(line);
 			return true;
@@ -184,16 +171,9 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 		return localX >= chipX && localX < chipX + Minecraft.getInstance().font.width(this.getChip(line));
 	}
 
-	private boolean isRemoveButton(double localX) {
-		int removeArea = 14;
-		return localX >= this.getContentWidth() - removeArea;
-	}
-
 	public interface Listener {
 
 		void onChip(Line line);
-
-		void onRemove(Line line);
 
 		void onSelect(Line line);
 

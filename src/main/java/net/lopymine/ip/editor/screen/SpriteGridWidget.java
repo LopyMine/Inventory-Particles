@@ -3,6 +3,8 @@ package net.lopymine.ip.editor.screen;
 import java.util.*;
 import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorSpriteSources;
+import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.renderer.OptimizedDrawer;
 import net.lopymine.mossylib.utils.DrawUtils;
 import net.minecraft.ChatFormatting;
@@ -15,15 +17,28 @@ import org.jetbrains.annotations.Nullable;
 public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.SpriteChoice> {
 
 	private final Function<SpriteChoice, TextureAtlasSprite> sprites;
+	private final Function<SpriteChoice, Identifier> textures;
 
-	public SpriteGridWidget(int x, int y, int width, int height, Function<SpriteChoice, TextureAtlasSprite> sprites, Consumer<SpriteChoice> onSelect) {
+	public SpriteGridWidget(int x, int y, int width, int height, Function<SpriteChoice, TextureAtlasSprite> sprites, Function<SpriteChoice, Identifier> textures, Consumer<SpriteChoice> onSelect) {
 		super(x, y, width, height, (choice) -> false, onSelect);
 		this.sprites = sprites;
+		this.textures = textures;
 	}
 
 	@Override
 	protected void renderEntry(GuiGraphicsExtractor context, SpriteChoice choice, int x, int y) {
 		int size = 16;
+		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
+			int backgroundColor = 0xFFC6C6C6;
+			context.fill(x, y, x + size, y + size, backgroundColor);
+			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
+				int standardColor = 0xFF373737;
+				context.fill(x + 2, y + 2, x + size - 2, y + size - 2, standardColor);
+				return;
+			}
+			DrawUtils.drawTexture(context, this.textures.apply(choice), x, y, 0, 0, size, size, size, size);
+			return;
+		}
 		TextureAtlasSprite sprite = this.sprites.apply(choice);
 		if (sprite == null) {
 			DrawUtils.drawTexture(context, MissingTextureAtlasSprite.getLocation(), x, y, 0, 0, size, size, size, size);
@@ -40,6 +55,14 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 	@Override
 	protected List<Component> getEntryTooltip(SpriteChoice choice) {
 		List<Component> tooltip = new ArrayList<>();
+		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
+			ParticleSpawnAreaId spawnArea = new ParticleSpawnAreaId(choice.sprite());
+			tooltip.add(Component.literal(spawnArea.asString()));
+			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.standard").withStyle(ChatFormatting.GRAY));
+			}
+			return tooltip;
+		}
 		tooltip.add(Component.literal(choice.sprite().toString()));
 		tooltip.add(InventoryParticles.text("editor.sprites.atlas", choice.atlas().toString()).withStyle(ChatFormatting.GRAY));
 

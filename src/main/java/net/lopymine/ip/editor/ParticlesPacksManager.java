@@ -45,10 +45,12 @@ public class ParticlesPacksManager {
 
 	public static void openInExplorer(ParticlesPackInfo info) {
 		Path path = info.archive() ? info.path().getParent() : info.path();
-		if (path == null) {
-			return;
+		if (path != null) {
+			openPath(path);
 		}
+	}
 
+	public static void openPath(Path path) {
 		//? if >=26.3 {
 		Blaze3D.openPath(path);
 		//?} elif >=1.21.1 {

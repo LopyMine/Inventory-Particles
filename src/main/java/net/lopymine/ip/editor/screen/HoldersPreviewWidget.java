@@ -44,15 +44,9 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 		int columns = Math.max(1, (this.getWidth() - 8) / CELL_SIZE);
 		for (int i = 0; i < holders.size(); i++) {
 			ParticleHolder holder = holders.get(i);
-			CachedItem cachedItem = holder.getItemOrTag().left().orElse(null);
-			if (cachedItem == null) {
-				continue;
-			}
-
 			int x = 4 + i % columns * CELL_SIZE;
 			int y = 4 + i / columns * CELL_SIZE;
-			boolean unknown = EditorItems.isUnknown(cachedItem);
-			this.previewItems.add(new PreviewItem(holder, cachedItem, unknown ? ItemStack.EMPTY : ItemStackUtils.create(cachedItem.getItem()), x, y));
+			this.previewItems.add(new PreviewItem(holder, x, y));
 		}
 	}
 
@@ -94,7 +88,7 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 		context.disableScissor();
 
 		if (this.hoveredItem != null && this.hoveredItem.stack().isEmpty()) {
-			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(this.hoveredItem.item().getId()), mouseX, mouseY);
+			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(this.hoveredItem.holder().getItemOrTag()), mouseX, mouseY);
 		}
 	}
 
@@ -112,7 +106,11 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 		return this.getWidth();
 	}
 
-	private record PreviewItem(ParticleHolder holder, CachedItem item, ItemStack stack, int x, int y) {
+	private record PreviewItem(ParticleHolder holder, int x, int y) {
+
+		private ItemStack stack() {
+			return EditorItems.getDisplayStack(this.holder.getItemOrTag());
+		}
 
 		private double screenX(HoldersPreviewWidget panel) {
 			return panel.getX() + 2 + panel.getClipX() + this.x + 8;

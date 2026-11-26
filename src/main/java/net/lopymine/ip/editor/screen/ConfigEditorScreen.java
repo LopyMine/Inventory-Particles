@@ -61,7 +61,13 @@ public class ConfigEditorScreen extends EditorScreen {
 	private long nbtEvaluationTime;
 
 	private boolean copyWithHolders;
-	private int activeHolderIndex;
+	@Nullable
+	private ParticleHolder activeHolder;
+	private boolean ignoreNbt;
+	private int nbtStatusX;
+	private int nbtStatusY;
+	private int nbtStatusWidth;
+	private int nbtStatusHeight;
 	private int previewX;
 	private int previewY;
 	private int previewWidth;
@@ -69,6 +75,8 @@ public class ConfigEditorScreen extends EditorScreen {
 
 	@Nullable
 	private ParticleHolder previewHolder;
+	@Nullable
+	private ParticleHolder sourceHolder;
 
 	private double itemX = -1;
 	private double itemY = -1;
@@ -178,6 +186,8 @@ public class ConfigEditorScreen extends EditorScreen {
 				.bounds(this.previewX + this.previewWidth / 2 + 2, secondRow, this.previewWidth / 2 - 2, BUTTON_HEIGHT)
 				.build());
 
+		this.addReturnToGameButton();
+
 		if (!this.isItemInPreview()) {
 			this.resetItemPosition();
 		}
@@ -247,7 +257,7 @@ public class ConfigEditorScreen extends EditorScreen {
 		List<ParticleHolder> holders = this.getHolders();
 		for (int i = 0; i < holders.size(); i++) {
 			if (matchesItem(holders.get(i), this.focusItemId)) {
-				this.activeHolderIndex = i;
+				this.activeHolder = holders.get(i);
 				return;
 			}
 		}
@@ -265,9 +275,27 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private void updatePreviewSource() {
-		this.previewHolder = this.getActiveHolder();
+		ParticleHolder holder = this.getActiveHolder();
+		this.sourceHolder = holder;
+		this.previewHolder = holder != null && this.ignoreNbt ? withoutNbt(holder) : holder;
 		this.nbtEvaluation = null;
 		this.renderer.setSource(this.edited.getConfig(), this.previewHolder == null ? List.of() : List.of(this.previewHolder));
+	}
+
+	private static ParticleHolder withoutNbt(ParticleHolder holder) {
+		ParticleHolder copy = holder.copy();
+		copy.setSpawnArea(holder.getSpawnArea());
+		copy.setNbtCondition(new HashSet<>());
+		return copy;
+	}
+
+	private void toggleIgnoreNbt() {
+		this.ignoreNbt = !this.ignoreNbt;
+		this.updatePreviewSource();
+	}
+
+	private boolean isNbtStatusHovered(int mouseX, int mouseY) {
+		return this.nbtStatusWidth > 0 && mouseX >= this.nbtStatusX && mouseX < this.nbtStatusX + this.nbtStatusWidth && mouseY >= this.nbtStatusY && mouseY < this.nbtStatusY + this.nbtStatusHeight;
 	}
 
 	private NbtSpawnPredicate.Evaluation getNbtEvaluation(ParticleHolder holder) {
@@ -281,35 +309,69 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private void renderNbtStatus(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+		this.nbtStatusWidth = 0;
 		ParticleHolder holder = this.getActiveHolder();
 		if (holder == null || holder.getNbtCondition().isEmpty()) {
 			return;
 		}
 
-		List<Component> tooltip = new ArrayList<>();
-		Component text;
 		NbtSpawnPredicate.Evaluation evaluation = this.getNbtEvaluation(holder);
-		if (evaluation.matched()) {
-			text = InventoryParticles.text("editor.nbt.status.matched").withStyle(ChatFormatting.GREEN);
-			tooltip.add(InventoryParticles.text("editor.nbt.status.matched.tooltip"));
-		} else {
-			text = InventoryParticles.text("editor.nbt.status.not_matched").withStyle(ChatFormatting.RED);
-			tooltip.add(InventoryParticles.text("editor.nbt.status.not_matched.tooltip"));
-			int maxReasons = 8;
-			evaluation.reasons().stream().limit(maxReasons).forEach((reason) -> tooltip.add(Component.literal("• " + reason).withStyle(ChatFormatting.GRAY)));
+		MutableComponent text = evaluation.matched()
+				?
+				InventoryParticles.text("editor.nbt.status.matched").withStyle(ChatFormatting.GREEN)
+				:
+				InventoryParticles.text("editor.nbt.status.not_matched").withStyle(this.ignoreNbt ? ChatFormatting.GOLD : ChatFormatting.RED);
+
+		int border = 2;
+		int padding = 6;
+		int lineOffset = 2;
+		int x = this.previewX + padding;
+		int y = this.previewY + padding;
+		int maxWidth = this.previewWidth - padding * 2;
+
+		this.nbtStatusX = x;
+		this.nbtStatusY = y;
+		this.nbtStatusWidth = Math.min(this.font.width(text), maxWidth);
+		this.nbtStatusHeight = this.font.lineHeight;
+
+		boolean hovered = this.isNbtStatusHovered(mouseX, mouseY);
+		if (hovered) {
+			text.withStyle(ChatFormatting.UNDERLINE);
 		}
 
-		int x = this.previewX + 6;
-		int y = this.previewY + this.previewHeight - 14;
+		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.previewHeight - border);
 		context.text(this.font, text, x, y, -1);
+		if (this.ignoreNbt) {
+			context.text(this.font, InventoryParticles.text("editor.nbt.status.ignored").withStyle(ChatFormatting.GRAY), x, y + this.font.lineHeight + lineOffset, -1);
+		}
+		context.disableScissor();
 
-		if (mouseX >= x && mouseX <= x + this.font.width(text) && mouseY >= y - 2 && mouseY <= y + this.font.lineHeight) {
-			CursorTooltipPositioner.render(context, tooltip, mouseX, mouseY);
+		if (hovered) {
+			CursorTooltipPositioner.render(context, this.getNbtStatusTooltip(evaluation), mouseX, mouseY);
 		}
 	}
 
+	private List<Component> getNbtStatusTooltip(NbtSpawnPredicate.Evaluation evaluation) {
+		List<Component> tooltip = new ArrayList<>();
+		if (this.ignoreNbt) {
+			tooltip.add(InventoryParticles.text("editor.nbt.status.ignored.tooltip").withStyle(ChatFormatting.GOLD));
+		}
+		tooltip.add(InventoryParticles.text(this.ignoreNbt ? "editor.nbt.status.click.stop" : "editor.nbt.status.click").withStyle(ChatFormatting.YELLOW));
+		if (evaluation.matched()) {
+			tooltip.add(InventoryParticles.text("editor.nbt.status.matched.tooltip").withStyle(ChatFormatting.WHITE));
+			return tooltip;
+		}
+		tooltip.add(InventoryParticles.text("editor.nbt.status.not_matched.tooltip").withStyle(ChatFormatting.WHITE));
+		if (!evaluation.reasons().isEmpty()) {
+			int maxReasons = 8;
+			tooltip.add(InventoryParticles.text(evaluation.reasons().size() == 1 ? "editor.nbt.status.reason" : "editor.nbt.status.reasons").withStyle(ChatFormatting.WHITE));
+			evaluation.reasons().stream().limit(maxReasons).forEach((reason) -> tooltip.add(Component.literal("• " + reason).withStyle(ChatFormatting.GRAY)));
+		}
+		return tooltip;
+	}
+
 	private void refreshPreviewHolder() {
-		if (this.getActiveHolder() != this.previewHolder) {
+		if (this.getActiveHolder() != this.sourceHolder) {
 			this.updatePreviewSource();
 		}
 	}
@@ -321,8 +383,14 @@ public class ConfigEditorScreen extends EditorScreen {
 			return null;
 		}
 
-		int index = this.getFocusedHolderIndex();
-		return holders.get(Math.min(Math.max(index, 0), holders.size() - 1));
+		ParticleHolder focused = this.getFocusedHolder();
+		if (focused != null && holders.contains(focused)) {
+			this.activeHolder = focused;
+		}
+		if (this.activeHolder == null || !holders.contains(this.activeHolder)) {
+			this.activeHolder = holders.get(0);
+		}
+		return this.activeHolder;
 	}
 
 	private List<ParticleHolder> getHolders() {
@@ -331,39 +399,26 @@ public class ConfigEditorScreen extends EditorScreen {
 		return holders.stream().map(ParticleHolder.class::cast).toList();
 	}
 
-	private int getFocusedHolderIndex() {
+	@Nullable
+	private ParticleHolder getFocusedHolder() {
 		if (this.focusItemId != null) {
-			return this.activeHolderIndex;
+			return null;
 		}
 
 		GuiEventListener focused = this.panelWidget.getFocused();
 		if (!(focused instanceof FieldRowWidget row)) {
-			return this.activeHolderIndex;
+			return null;
 		}
 
 		GroupRowWidget group = row instanceof GroupRowWidget groupRow ? groupRow : row.getGroup();
 		while (group != null) {
-			Integer index = parseHolderIndex(group.getKey());
-			if (index != null) {
-				this.activeHolderIndex = index;
-				return index;
+			if (group.getSamplesHolder() != null) {
+				return group.getSamplesHolder();
 			}
 			group = group.getGroup();
 		}
 
-		return this.activeHolderIndex;
-	}
-
-	@Nullable
-	private static Integer parseHolderIndex(String key) {
-		if (!key.startsWith("holders[") || !key.endsWith("]")) {
-			return null;
-		}
-		try {
-			return Integer.parseInt(key.substring("holders[".length(), key.length() - 1));
-		} catch (NumberFormatException e) {
-			return null;
-		}
+		return null;
 	}
 
 	private void focusHolder() {
@@ -374,7 +429,7 @@ public class ConfigEditorScreen extends EditorScreen {
 		List<ParticleHolder> holders = this.getHolders();
 		for (int i = 0; i < holders.size(); i++) {
 			if (matchesItem(holders.get(i), this.focusItemId)) {
-				this.activeHolderIndex = i;
+				this.activeHolder = holders.get(i);
 				this.panelWidget.scrollToRow("holders[%s]".formatted(i));
 				this.updatePreviewSource();
 				return;
@@ -466,23 +521,17 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private ItemStack getPreviewStack() {
-		ItemStack sample = EditorSamples.get(this.getActiveHolder());
+		ParticleHolder holder = this.getActiveHolder();
+		ItemStack sample = EditorSamples.get(holder);
 		if (sample != null) {
 			return sample;
 		}
-		CachedItem item = this.getPreviewItem();
-		return item == null || EditorItems.isUnknown(item) ? ItemStack.EMPTY : ItemStackUtils.create(item.getItem());
-	}
-
-	@Nullable
-	private CachedItem getPreviewItem() {
-		ParticleHolder holder = this.getActiveHolder();
-		return holder == null ? null : holder.getItemOrTag().left().orElse(null);
+		return holder == null ? ItemStack.EMPTY : EditorItems.getDisplayStack(holder.getItemOrTag());
 	}
 
 	private void renderUnknownItem(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-		CachedItem item = this.getPreviewItem();
-		if (item == null) {
+		ParticleHolder holder = this.getActiveHolder();
+		if (holder == null || holder.getItemOrTag().left().map(EditorItems::isNothing).orElse(false)) {
 			return;
 		}
 
@@ -491,7 +540,7 @@ public class ConfigEditorScreen extends EditorScreen {
 		EditorItems.renderUnknown(context, x, y);
 
 		if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
-			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(item.getId()), mouseX, mouseY);
+			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(holder.getItemOrTag()), mouseX, mouseY);
 		}
 	}
 
@@ -518,6 +567,10 @@ public class ConfigEditorScreen extends EditorScreen {
 	*///?}
 
 	private boolean handlePreviewClick(int mouseX, int mouseY, int button) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && !this.holdingItem && this.isNbtStatusHovered(mouseX, mouseY)) {
+			this.toggleIgnoreNbt();
+			return true;
+		}
 		if (!this.isPreviewHovered(mouseX, mouseY) || !this.holdingItem && !this.isItemHovered(mouseX, mouseY)) {
 			return false;
 		}

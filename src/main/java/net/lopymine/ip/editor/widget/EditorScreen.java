@@ -1,5 +1,7 @@
 package net.lopymine.ip.editor.widget;
 
+import lombok.Getter;
+import net.lopymine.ip.editor.EditorReturnSession;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.yacl.custom.MossyScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,14 +10,32 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-//? if <1.21.11 {
-/*import org.jetbrains.annotations.Nullable;
-*///?}
+import org.jetbrains.annotations.Nullable;
 
 public abstract class EditorScreen extends Screen implements MossyScreen {
 
+	@Getter
+	@Nullable
+	private ReturnToGameButton returnButton;
+
 	protected EditorScreen(Component title) {
 		super(title);
+	}
+
+	protected void addReturnToGameButton() {
+		this.returnButton = null;
+		if (!EditorReturnSession.canLeave()) {
+			return;
+		}
+		int offset = 4;
+		int size = 8;
+		this.returnButton = this.addRenderableWidget(new ReturnToGameButton(this.width - offset - size, offset, size, () -> EditorReturnSession.leave(this)));
+	}
+
+	@Override
+	public void added() {
+		super.added();
+		EditorReturnSession.clear();
 	}
 
 	protected abstract void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks);

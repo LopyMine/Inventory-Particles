@@ -45,6 +45,8 @@ public class ParticlesResourcePackEditorScreen extends EditorScreen {
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> {
 			this.onClose();
 		}).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+
+		this.addReturnToGameButton();
 	}
 
 	private NameInputScreen createPackNameScreen() {

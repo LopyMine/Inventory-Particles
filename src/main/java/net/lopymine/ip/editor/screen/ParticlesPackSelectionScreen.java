@@ -72,6 +72,8 @@ public class ParticlesPackSelectionScreen extends EditorScreen {
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
 				.bounds(x + (buttonWidth + BUTTON_OFFSET) * 3, y, buttonWidth, BUTTON_HEIGHT)
 				.build());
+
+		this.addReturnToGameButton();
 	}
 
 	private void open() {

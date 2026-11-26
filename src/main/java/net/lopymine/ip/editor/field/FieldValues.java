@@ -96,7 +96,8 @@ public class FieldValues {
 				return Float.parseFloat(text.trim());
 			}
 			if (type == Identifier.class) {
-				return InventoryParticles.parseId(text.trim());
+				String id = text.trim();
+				return InventoryParticles.parseId(id.startsWith("#") ? id.substring(1) : id);
 			}
 			if (type == CachedItem.class) {
 				return new CachedItem(InventoryParticles.parseId(text.trim()));

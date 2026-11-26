@@ -38,6 +38,14 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 		return new FieldAction("⌕", "editor.field.action.pick_item", action);
 	}
 
+	public static FieldAction pickTag(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_tag", action);
+	}
+
+	public static FieldAction pickSpawnArea(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_spawn_area", action);
+	}
+
 	public static FieldAction pickSamples(Runnable action) {
 		return new FieldAction("◉", "editor.field.action.pick_samples", action);
 	}

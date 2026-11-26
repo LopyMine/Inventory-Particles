@@ -1,6 +1,10 @@
 package net.lopymine.ip.editor.field;
 
-import java.util.List;
+import java.util.*;
+import java.util.function.Supplier;
+import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.utils.InputUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
@@ -21,14 +25,14 @@ public class CycleRowWidget extends FieldRowWidget {
 				.bounds(0, 0, 100, 16)
 				.build();
 
-		this.updateTooltip();
+		this.setTooltip(this.button, this::getTooltip);
 		this.addWidget(this.button);
 	}
 
 	private void cycle(Runnable onChange) {
-		this.index = (this.index + 1) % this.options.size();
+		int direction = InputUtils.hasShiftDown() ? -1 : 1;
+		this.index = Math.floorMod(this.index + direction, this.options.size());
 		this.button.setMessage(this.getCurrent().title());
-		this.updateTooltip();
 		this.getCurrent().action().run();
 		onChange.run();
 	}
@@ -37,9 +41,20 @@ public class CycleRowWidget extends FieldRowWidget {
 		return this.options.get(Math.min(this.index, this.options.size() - 1));
 	}
 
-	private void updateTooltip() {
-		Component description = this.getCurrent().description();
-		this.setTooltip(this.button, description == null ? List.of() : List.of(description));
+	private List<Component> getTooltip() {
+		Option current = this.getCurrent();
+		List<Component> tooltip = new ArrayList<>();
+		if (current.description() != null) {
+			tooltip.add(current.description());
+		}
+		if (current.details() != null) {
+			tooltip.addAll(current.details().get());
+		}
+		int optionsToHint = 3;
+		if (this.options.size() >= optionsToHint && !this.isDisabled()) {
+			tooltip.add(InventoryParticles.text("editor.field.cycle.hint").withStyle(ChatFormatting.DARK_GRAY));
+		}
+		return tooltip;
 	}
 
 	@Override
@@ -62,5 +77,10 @@ public class CycleRowWidget extends FieldRowWidget {
 		this.button.setWidth(Math.max(40, right - boxX));
 	}
 
-	public record Option(Component title, @Nullable Component description, Runnable action) { }
+	public record Option(Component title, @Nullable Component description, Runnable action, @Nullable Supplier<List<Component>> details) {
+
+		public Option(Component title, @Nullable Component description, Runnable action) {
+			this(title, description, action, null);
+		}
+	}
 }
