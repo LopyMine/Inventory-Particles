@@ -109,7 +109,7 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 	private record PreviewItem(ParticleHolder holder, int x, int y) {
 
 		private ItemStack stack() {
-			return EditorItems.getDisplayStack(this.holder.getItemOrTag());
+			return EditorItems.getHolderDisplayStack(this.holder);
 		}
 
 		private double screenX(HoldersPreviewWidget panel) {

@@ -132,7 +132,7 @@ public class EditorConfigsIndex {
 		List<String> itemIds = new ArrayList<>();
 		for (ParticleHolder holder : config.getHolders()) {
 			Either<CachedItem, Identifier> itemOrTag = holder.getItemOrTag();
-			itemOrTag.ifLeft((cachedItem) -> itemIds.add(cachedItem.getId().toString()));
+			itemOrTag.ifLeft((cachedItem) -> itemIds.add(cachedItem.isAny() ? CachedItem.ANY_KEYWORD : cachedItem.getId().toString()));
 			itemOrTag.ifRight((tag) -> itemIds.add("#" + tag));
 		}
 		return itemIds;

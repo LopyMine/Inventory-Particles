@@ -13,6 +13,7 @@ public class ParticleSpawnAreaId {
 	public static final String FOLDER_NAME = "spawn_areas";
 	public static final Identifier STANDARD_SPAWN_AREA = spawnAreaId(InventoryParticles.MOD_ID, "standard.png");
 	public static final ParticleSpawnAreaId STANDARD_SPAWN_AREA_ID = new ParticleSpawnAreaId(STANDARD_SPAWN_AREA);
+	public static final Identifier ITEM_SPAWN_AREA = spawnAreaId(InventoryParticles.MOD_ID, "item.png");
 
 	public static final Codec<ParticleSpawnAreaId> CODEC = Codec.STRING.comapFlatMap((s) -> {
 		String path = s.endsWith(".png") ? s : s + ".png";
@@ -39,22 +40,34 @@ public class ParticleSpawnAreaId {
 		this.legacyId = legacyId;
 	}
 
+	public static boolean isVirtual(Identifier id) {
+		return STANDARD_SPAWN_AREA.equals(id) || ITEM_SPAWN_AREA.equals(id);
+	}
+
 	private boolean initialized;
 	@Nullable
-	private ParticleSpawnArea area;
+	private IParticleSpawnArea area;
 
 	@Nullable
-	public ParticleSpawnArea getArea() {
-		if (this.area == null && !this.initialized) {
-			this.area = ParticleSpawnArea.readFromTexture(this.id);
-			if ((this.area == null || this.area.isEmpty()) && this.legacyId != null) {
-				ParticleSpawnArea legacyArea = ParticleSpawnArea.readFromTexture(this.legacyId);
-				if (legacyArea != null && !legacyArea.isEmpty()) {
-					this.area = legacyArea;
-				}
-			}
-			this.initialized = true;
+	public IParticleSpawnArea getArea() {
+		if (this.initialized) {
+			return this.area;
 		}
+		this.initialized = true;
+
+		if (ITEM_SPAWN_AREA.equals(this.id)) {
+			this.area = ItemShapeSpawnArea.INSTANCE;
+			return this.area;
+		}
+
+		ParticleSpawnArea area = ParticleSpawnArea.readFromTexture(this.id);
+		if ((area == null || area.isEmpty()) && this.legacyId != null) {
+			ParticleSpawnArea legacyArea = ParticleSpawnArea.readFromTexture(this.legacyId);
+			if (legacyArea != null && !legacyArea.isEmpty()) {
+				area = legacyArea;
+			}
+		}
+		this.area = area;
 		return this.area;
 	}
 

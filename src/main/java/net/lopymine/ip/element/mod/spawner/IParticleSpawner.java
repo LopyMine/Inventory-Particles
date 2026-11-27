@@ -1,9 +1,9 @@
 package net.lopymine.ip.element.mod.spawner;
 
 import java.util.List;
-import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.element.mod.*;
 import net.lopymine.ip.element.mod.spawner.context.ParticleSpawnContext;
+import net.lopymine.ip.element.predicate.ISpawnPredicate;
 
 public interface IParticleSpawner {
 
@@ -12,5 +12,7 @@ public interface IParticleSpawner {
 	List<InventoryParticle> spawnFromCursor(InventoryCursor cursor);
 
 	List<InventoryParticle> spawn(ParticleSpawnContext context);
+
+	ISpawnPredicate getSpawnCondition();
 
 }

@@ -7,7 +7,7 @@ import lombok.experimental.ExtensionMethod;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.config.InventoryParticlesConfig;
 import net.lopymine.ip.extension.ItemExtension;
-import net.lopymine.ip.element.predicate.ISpawnPredicate;
+import net.lopymine.ip.element.predicate.*;
 import net.lopymine.ip.element.predicate.nbt.debug.DebugNbtPath;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -54,16 +54,33 @@ public class NbtSpawnPredicate implements ISpawnPredicate {
 
 	@Override
 	public boolean test(ItemStack stack) {
+		return this.test(new EncodedStack(stack));
+	}
+
+	@Override
+	public boolean isAlwaysTrue() {
+		return this.nodes.isEmpty();
+	}
+
+	@Override
+	@Nullable
+	public Set<String> getRequiredKeys() {
+		return NbtRequiredKeys.of(this.nodes, this.match);
+	}
+
+	@Override
+	public boolean test(EncodedStack encodedStack) {
 		if (this.nodes.isEmpty()) {
 			return true;
 		}
 
+		ItemStack stack = encodedStack.getStack();
 		try {
 			if (Minecraft.getInstance().player == null) {
 				return false;
 			}
 
-			CompoundTag root = encode(stack);
+			CompoundTag root = encodedStack.getRoot();
 			if (root == null) {
 				this.debugLog(null, DebugLogReason.ENCODED_WRONG_ROOT, stack.getItem().getStringName());
 				return false;

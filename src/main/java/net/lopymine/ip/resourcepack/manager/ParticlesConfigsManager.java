@@ -51,6 +51,8 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 	public static ReloadInfo RELOAD_INFO = new ReloadInfo();
 	private static final AtomicInteger VERSION = new AtomicInteger(0);
 	private static volatile Map<Item, List<IParticleSpawner>> COMBINED_MAP = new IdentityHashMap<>();
+	private static volatile GlobalParticleSpawners GLOBAL_PARTICLE_SPAWNERS = new GlobalParticleSpawners();
+	private static GlobalParticleSpawners PENDING_GLOBAL_PARTICLE_SPAWNERS = new GlobalParticleSpawners();
 
 	private static final ParticlesConfigsManager INSTANCE = new ParticlesConfigsManager();
 
@@ -354,12 +356,13 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 
 				Identifier spawnAreaId = InventoryParticles.id("rii/" + itemId.getPath());
 				ParticleSpawnArea particleSpawnPos = getParticleSpawnPos(itemId, particleTexturesData, spawnAreaId);
+				IParticleSpawnArea area = particleSpawnPos;
 				if ((particleSpawnPos == null || particleSpawnPos.isEmpty()) && particleData.getSpawnAreaFallback() != ParticleSpawnAreaId.STANDARD_SPAWN_AREA_ID) {
-					particleSpawnPos = particleData.getSpawnAreaFallback().getArea();
+					area = particleData.getSpawnAreaFallback().getArea();
 				}
 
 				ParticleSpawnAreaId spawnArea = new ParticleSpawnAreaId(spawnAreaId);
-				spawnArea.setArea(particleSpawnPos);
+				spawnArea.setArea(area);
 				spawnArea.setInitialized(true);
 
 				for (ParticleConfig particleConfig : configs) {
@@ -576,9 +579,12 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 
 	}
 
-	@Nullable
-	public static List<IParticleSpawner> getSpawnersForItem(Item item) {
-		return COMBINED_MAP.get(item);
+	public static Map<Item, List<IParticleSpawner>> getItemSpawners() {
+		return COMBINED_MAP;
+	}
+
+	public static GlobalParticleSpawners getGlobalSpawners() {
+		return GLOBAL_PARTICLE_SPAWNERS;
 	}
 
 	@Override
@@ -619,8 +625,13 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 			ParticleSpawner spawner = holder.createSpawner(config::createParticle);
 			Either<CachedItem, Identifier> itemOrTag = holder.getItemOrTag();
 			itemOrTag.ifLeft((cachedItem) -> {
-				Item item = cachedItem.getItem();
-				registerItemSpawner(item, spawner);
+				if (!cachedItem.isAny()) {
+					registerItemSpawner(cachedItem.getItem(), spawner);
+				} else if (spawner.getSpawnCondition().isAlwaysTrue()) {
+					this.getLogger().warn("Holder \"{}\" from \"{}\" targets any item, but has no NBT conditions, so it will not be applied!", holder.getName(), id);
+				} else {
+					PENDING_GLOBAL_PARTICLE_SPAWNERS.add(spawner);
+				}
 			});
 			itemOrTag.ifRight((tag) -> {
 				TagKey<Item> tagKey = TagKey.create(Registries.ITEM, tag);
@@ -638,7 +649,12 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 		PER_ITEM_PARTICLE_SPAWNERS.clear();
 		PER_TAG_PARTICLE_SPAWNERS.clear();
 		TextureGenerationManager.clearTemplates();
+		Minecraft.getInstance().execute(ItemShapeMasks::clear);
+
+		GlobalParticleSpawners globalSpawners = new GlobalParticleSpawners();
+		PENDING_GLOBAL_PARTICLE_SPAWNERS = globalSpawners;
 		super.reload();
+		GLOBAL_PARTICLE_SPAWNERS = globalSpawners;
 	}
 
 	private void registerItemSpawner(Item item, IParticleSpawner spawner) {

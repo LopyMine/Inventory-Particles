@@ -52,7 +52,7 @@ public class FieldValues {
 			return "";
 		}
 		if (value instanceof CachedItem cachedItem) {
-			return cachedItem.getId().toString();
+			return cachedItem.isAny() ? CachedItem.ANY_KEYWORD : cachedItem.getId().toString();
 		}
 		if (value instanceof ParticleSpawnAreaId spawnAreaId) {
 			return spawnAreaId.asString();
@@ -117,6 +117,9 @@ public class FieldValues {
 				if (value.startsWith("#")) {
 					return Either.right(InventoryParticles.parseId(value.substring(1)));
 				}
+				if (value.equals(CachedItem.ANY_KEYWORD)) {
+					return Either.left(CachedItem.any());
+				}
 				return Either.left(new CachedItem(InventoryParticles.parseId(value)));
 			}
 		} catch (Exception e) {
@@ -175,7 +178,7 @@ public class FieldValues {
 			return value;
 		}
 		if (value instanceof CachedItem cachedItem) {
-			return new CachedItem(cachedItem.getId());
+			return cachedItem.isAny() ? CachedItem.any() : new CachedItem(cachedItem.getId());
 		}
 		if (value instanceof ParticleSpawnAreaId spawnAreaId) {
 			return new ParticleSpawnAreaId(spawnAreaId.getId());

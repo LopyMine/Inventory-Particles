@@ -6,8 +6,7 @@ import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.InventoryParticlesConfig;
 import net.lopymine.ip.config.sub.InventoryParticleConfig;
 import net.lopymine.ip.element.mod.*;
-import net.lopymine.ip.element.mod.spawner.IParticleSpawner;
-import net.lopymine.ip.resourcepack.manager.ParticlesConfigsManager;
+import net.lopymine.ip.element.mod.spawner.*;
 import net.lopymine.ip.element.mod.spawner.context.ParticleSpawnContext;
 import net.lopymine.ip.utils.NativeImageUtils;
 import net.lopymine.mossylib.logger.MossyLogger;
@@ -105,9 +104,8 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 		if (stack.isEmpty()) {
 			return;
 		}
-		Item item = stack.getItem();
-		List<IParticleSpawner> spawners = ParticlesConfigsManager.getSpawnersForItem(item);
-		if (spawners == null) {
+		List<IParticleSpawner> spawners = StackSpawnersResolver.resolve(stack);
+		if (spawners.isEmpty()) {
 			return;
 		}
 		ParticleSpawnContext context = ParticleSpawnContext.hoveredSlot(hoveredSlot, inventoryX, inventoryY);
@@ -127,8 +125,8 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 			if (stack.isEmpty()) {
 				continue;
 			}
-			List<IParticleSpawner> particleSpawners = ParticlesConfigsManager.getSpawnersForItem(stack.getItem());
-			if (particleSpawners == null) {
+			List<IParticleSpawner> particleSpawners = StackSpawnersResolver.resolve(stack);
+			if (particleSpawners.isEmpty()) {
 				continue;
 			}
 			ParticleSpawnContext context = ParticleSpawnContext.slots(slot, inventoryX, inventoryY);
@@ -145,17 +143,12 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 		if (stack.isEmpty()) {
 			return;
 		}
-		List<IParticleSpawner> particleSpawners = ParticlesConfigsManager.getSpawnersForItem(stack.getItem());
-		if (particleSpawners != null) {
-			List<InventoryParticle> particles = new ArrayList<>();
-
-			for (IParticleSpawner spawner : particleSpawners) {
-				particles.addAll(spawner.tickAndSpawn(ParticleSpawnContext.cursor(this.cursor)));
-				particles.addAll(spawner.spawnFromCursor(this.cursor));
-			}
-
-			particles.forEach(this::addPendingElement);
+		List<InventoryParticle> particles = new ArrayList<>();
+		for (IParticleSpawner spawner : StackSpawnersResolver.resolve(stack)) {
+			particles.addAll(spawner.tickAndSpawn(ParticleSpawnContext.cursor(this.cursor)));
+			particles.addAll(spawner.spawnFromCursor(this.cursor));
 		}
+		particles.forEach(this::addPendingElement);
 	}
 
 	public void onGuiAction(Slot slot, ItemStack stack, int inventoryX, int inventoryY) {
@@ -168,16 +161,17 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 			return;
 		}
 		this.runSoft(() -> {
-			List<IParticleSpawner> spawners = ParticlesConfigsManager.getSpawnersForItem(stack.isEmpty() ? slot.getItem().getItem() : stack.getItem());
-			if (spawners != null) {
-				ParticleSpawnContext context = ParticleSpawnContext.guiActionSlot(slot, inventoryX, inventoryY);
-				if (context.getStack().isEmpty()) {
-					context.setStack(stack);
-				}
-				for (IParticleSpawner spawner : spawners) {
-					for (InventoryParticle particle : spawner.spawn(context)) {
-						this.addPendingElement(particle);
-					}
+			List<IParticleSpawner> spawners = StackSpawnersResolver.resolve(stack.isEmpty() ? slot.getItem() : stack);
+			if (spawners.isEmpty()) {
+				return;
+			}
+			ParticleSpawnContext context = ParticleSpawnContext.guiActionSlot(slot, inventoryX, inventoryY);
+			if (context.getStack().isEmpty()) {
+				context.setStack(stack);
+			}
+			for (IParticleSpawner spawner : spawners) {
+				for (InventoryParticle particle : spawner.spawn(context)) {
+					this.addPendingElement(particle);
 				}
 			}
 		}, "put_in_slot");

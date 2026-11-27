@@ -22,6 +22,7 @@ import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.element.size.*;
 import net.lopymine.ip.element.texture.*;
+import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.mossylib.utils.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
@@ -325,14 +326,14 @@ public class ConfigFieldsBuilder {
 
 		int itemMode = 0;
 		int tagMode = 1;
-		int nothingMode = 2;
+		int anyMode = 2;
 		ParticleHolder holder = this.currentHolder;
-		int mode = value.map((cachedItem) -> EditorItems.isNothing(cachedItem) ? nothingMode : itemMode, (tag) -> tagMode);
+		int mode = value.map((cachedItem) -> cachedItem.isAny() ? anyMode : itemMode, (tag) -> tagMode);
 
 		List<CycleRowWidget.Option> options = List.of(
 				new CycleRowWidget.Option(getLabel("item"), InventoryParticles.text("editor.field.item.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, itemMode, holder)),
 				new CycleRowWidget.Option(getLabel("tag"), InventoryParticles.text("editor.field.tag.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, tagMode, holder)),
-				new CycleRowWidget.Option(getLabel("nothing"), InventoryParticles.text("editor.field.nothing.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, nothingMode, holder))
+				new CycleRowWidget.Option(getLabel("any"), InventoryParticles.text("editor.field.any.description").withStyle(ChatFormatting.GRAY), () -> this.setItemOrTagMode(access, anyMode, holder), () -> getAnyDetails(holder))
 		);
 		this.addRow(new CycleRowWidget(indent + 1, itemGroup, getLabel("variant"), options, mode, this.onChange), scope);
 
@@ -382,20 +383,33 @@ public class ConfigFieldsBuilder {
 
 		int itemMode = 0;
 		int tagMode = 1;
+		Item item = value.left().filter((cachedItem) -> !cachedItem.isAny() && !EditorItems.isNothing(cachedItem) && !EditorItems.isUnknown(cachedItem)).map(CachedItem::getItem).orElse(null);
+		if (item != null && holder != null) {
+			LAST_ITEMS.put(holder, item);
+		}
+
 		if (mode == itemMode) {
+			Item lastItem = holder == null ? null : LAST_ITEMS.get(holder);
 			List<Item> tagItems = value.right().map(EditorItems::getTagItems).orElse(List.of());
-			access.set(Either.left(new CachedItem(tagItems.isEmpty() ? Items.STONE : tagItems.get(0))));
+			access.set(Either.left(new CachedItem(!tagItems.isEmpty() ? tagItems.get(0) : lastItem != null ? lastItem : Items.STONE)));
 		} else if (mode == tagMode) {
-			Item item = value.left().filter((cachedItem) -> !EditorItems.isNothing(cachedItem) && !EditorItems.isUnknown(cachedItem)).map(CachedItem::getItem).orElse(null);
 			Identifier tag = item == null ? null : EditorItems.findNarrowestTag(item);
-			if (item != null && holder != null) {
-				LAST_ITEMS.put(holder, item);
-			}
 			access.set(Either.right(tag != null ? tag : InventoryParticles.parseId("minecraft:logs")));
 		} else {
-			access.set(Either.left(new CachedItem()));
+			if (holder != null) {
+				List<ItemStack> stacks = value.map((cachedItem) -> item == null ? List.<ItemStack>of() : List.of(ItemStackUtils.create(item)), EditorItems::getTagStacks);
+				EditorSamples.prefill(holder, CachedItem.ANY_ID, stacks);
+			}
+			access.set(Either.left(CachedItem.any()));
 		}
 		this.rebuild.run();
+	}
+
+	private static List<Component> getAnyDetails(@Nullable ParticleHolder holder) {
+		if (holder == null || !holder.getNbtCondition().isEmpty()) {
+			return List.of();
+		}
+		return List.of(InventoryParticles.text("editor.field.any.no_conditions").withStyle(ChatFormatting.RED));
 	}
 
 	@Nullable

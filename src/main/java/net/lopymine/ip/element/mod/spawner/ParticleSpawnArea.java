@@ -4,13 +4,14 @@ import java.util.*;
 import net.lopymine.ip.t2o.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.*;
 
-public record ParticleSpawnArea(IParticleSpawnPos[] positions) implements IParticleSpawnArea {
+public record ParticleSpawnArea(IParticleSpawnPos[] positions) implements IParticleSpawnArea, IResolvedSpawnArea {
 
 	@Nullable
 	public static ParticleSpawnArea readFromTexture(Identifier id) {
-		if (ParticleSpawnAreaId.STANDARD_SPAWN_AREA_ID.getId().equals(id)) {
+		if (ParticleSpawnAreaId.isVirtual(id)) {
 			return null;
 		}
 
@@ -25,6 +26,11 @@ public record ParticleSpawnArea(IParticleSpawnPos[] positions) implements IParti
 
 	public boolean isEmpty() {
 		return this.positions().length == 0;
+	}
+
+	@Override
+	public IResolvedSpawnArea resolve(ItemStack stack) {
+		return this;
 	}
 
 	@Override

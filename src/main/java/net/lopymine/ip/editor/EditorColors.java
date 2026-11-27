@@ -17,7 +17,7 @@ public class EditorColors {
 		tooltip.add(InventoryParticles.text("editor.color.nbt.sources").withStyle(ChatFormatting.DARK_GRAY));
 
 		ItemStack sample = EditorSamples.get(holder);
-		ItemStack stack = sample != null ? sample : EditorItems.getDisplayStack(holder.getItemOrTag());
+		ItemStack stack = sample != null ? sample : EditorItems.getHolderDisplayStack(holder);
 		if (stack.isEmpty()) {
 			tooltip.add(InventoryParticles.text("editor.color.nbt.no_item").withStyle(ChatFormatting.GRAY));
 			return tooltip;

@@ -7,6 +7,7 @@ import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.element.mod.*;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawner;
 import net.lopymine.ip.element.mod.spawner.context.ParticleSpawnContext;
+import net.lopymine.ip.element.predicate.*;
 import net.lopymine.ip.element.texture.provider.ITextureProvider;
 import net.lopymine.ip.renderer.*;
 import net.lopymine.ip.utils.*;
@@ -95,7 +96,7 @@ public class EditorParticlesRenderer extends AbstractInventoryElementsRenderer<I
 			context.setImpulseY(0.0D);
 
 			List<InventoryParticle> particles = new ArrayList<>();
-			for (ParticleSpawner spawner : this.spawners) {
+			for (ParticleSpawner spawner : this.getMatchingSpawners(stack)) {
 				particles.addAll(single ? spawner.spawnOne(context) : spawner.spawn(context));
 			}
 			particles.forEach(this::addPendingElement);
@@ -116,7 +117,7 @@ public class EditorParticlesRenderer extends AbstractInventoryElementsRenderer<I
 			this.cursor.tick();
 
 			List<InventoryParticle> particles = new ArrayList<>();
-			for (ParticleSpawner spawner : this.spawners) {
+			for (ParticleSpawner spawner : this.getMatchingSpawners(stack)) {
 				particles.addAll(spawner.tickAndSpawn(ParticleSpawnContext.cursor(this.cursor)));
 				particles.addAll(spawner.spawnFromCursor(this.cursor));
 			}
@@ -125,6 +126,18 @@ public class EditorParticlesRenderer extends AbstractInventoryElementsRenderer<I
 			this.pushPendingElements();
 			this.tickElements();
 		}, "ticking_editor_preview_particles");
+	}
+
+	private List<ParticleSpawner> getMatchingSpawners(ItemStack stack) {
+		EncodedStack encodedStack = new EncodedStack(stack);
+		List<ParticleSpawner> spawners = new ArrayList<>();
+		for (ParticleSpawner spawner : this.spawners) {
+			ISpawnPredicate condition = spawner.getSpawnCondition();
+			if (condition.isAlwaysTrue() || condition.test(encodedStack)) {
+				spawners.add(spawner);
+			}
+		}
+		return spawners;
 	}
 
 	@Override

@@ -526,12 +526,12 @@ public class ConfigEditorScreen extends EditorScreen {
 		if (sample != null) {
 			return sample;
 		}
-		return holder == null ? ItemStack.EMPTY : EditorItems.getDisplayStack(holder.getItemOrTag());
+		return holder == null ? ItemStack.EMPTY : EditorItems.getHolderDisplayStack(holder);
 	}
 
 	private void renderUnknownItem(GuiGraphicsExtractor context, int mouseX, int mouseY) {
 		ParticleHolder holder = this.getActiveHolder();
-		if (holder == null || holder.getItemOrTag().left().map(EditorItems::isNothing).orElse(false)) {
+		if (holder == null || EditorItems.hasNoTarget(holder.getItemOrTag())) {
 			return;
 		}
 

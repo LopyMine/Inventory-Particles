@@ -25,7 +25,7 @@ public class ParticleSpawner extends TickElement implements IParticleSpawner {
 	private final RandomSource random = RandomSource.create();
 
 	@Nullable
-	private ParticleSpawnArea spawnArea;
+	private IParticleSpawnArea spawnArea;
 	private IntegerRange countRange;
 	private IntegerRange frequencyRange;
 	private double speedCoefficient;
@@ -99,19 +99,20 @@ public class ParticleSpawner extends TickElement implements IParticleSpawner {
 				return List.of();
 			}
 		}
-		if (!this.spawnCondition.test(context.getStack())) {
-			return List.of();
-		}
 
 		float count = (float) ((((float) spawnCount) * context.getCountCoefficient()) * InventoryParticlesConfig.getInstance().getCoefficientsConfig().getGlobalConfig().getCountCoefficient());
 		int countOfParticles = count > 0.0F && count < 1.0F ? 1 : (int) count;
+		if (countOfParticles <= 0) {
+			return List.of();
+		}
 
+		IResolvedSpawnArea area = this.spawnArea == null ? null : this.spawnArea.resolve(context.getStack());
 		List<InventoryParticle> particles = new ArrayList<>();
 		for (int i = 0; i < countOfParticles; i++) {
 			InventoryParticle particle = this.function.apply(context);
 			consumer.accept(particle);
 
-			this.offsetParticlePos(particle);
+			this.offsetParticlePos(particle, area);
 			this.setParticleColorController(particle, context);
 
 			particles.add(particle);
@@ -127,8 +128,8 @@ public class ParticleSpawner extends TickElement implements IParticleSpawner {
 		particle.setColorController(new ColorController<>(type));
 	}
 
-	private void offsetParticlePos(InventoryParticle particle) {
-		IParticleSpawnPos particleSpawnPos = this.spawnArea == null ? null : this.spawnArea.getRandomPos(particle.getRandom());
+	private void offsetParticlePos(InventoryParticle particle, @Nullable IResolvedSpawnArea area) {
+		IParticleSpawnPos particleSpawnPos = area == null ? null : area.getRandomPos(particle.getRandom());
 		particle.setX(particle.getX() - 8D);
 		particle.setY(particle.getY() - 8D);
 		if (particleSpawnPos != null) {

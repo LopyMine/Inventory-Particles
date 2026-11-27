@@ -6,12 +6,14 @@ import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorSpriteSources;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.renderer.OptimizedDrawer;
+import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.mossylib.utils.DrawUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.SpriteChoice> {
@@ -34,6 +36,10 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				int standardColor = 0xFF373737;
 				context.fill(x + 2, y + 2, x + size - 2, y + size - 2, standardColor);
+				return;
+			}
+			if (choice.sprite().equals(ParticleSpawnAreaId.ITEM_SPAWN_AREA)) {
+				context.item(ItemStackUtils.create(Items.DIAMOND_SWORD), x, y);
 				return;
 			}
 			DrawUtils.drawTexture(context, this.textures.apply(choice), x, y, 0, 0, size, size, size, size);
@@ -60,6 +66,9 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 			tooltip.add(Component.literal(spawnArea.asString()));
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				tooltip.add(InventoryParticles.text("editor.spawn_areas.standard").withStyle(ChatFormatting.GRAY));
+			}
+			if (choice.sprite().equals(ParticleSpawnAreaId.ITEM_SPAWN_AREA)) {
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.item").withStyle(ChatFormatting.GRAY));
 			}
 			return tooltip;
 		}

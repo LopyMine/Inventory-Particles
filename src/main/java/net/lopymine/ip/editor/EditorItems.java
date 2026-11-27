@@ -4,6 +4,8 @@ import com.mojang.datafixers.util.Either;
 import java.util.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.misc.CachedItem;
+import net.lopymine.ip.config.particle.ParticleHolder;
+import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.mossylib.utils.DrawUtils;
 import net.minecraft.ChatFormatting;
@@ -24,11 +26,31 @@ public class EditorItems {
 	private static final int TEXTURE_SIZE = 16;
 
 	public static boolean isUnknown(CachedItem item) {
-		return item.getItem() == Items.AIR && !item.getId().equals(CachedItem.AIR_ID);
+		return item.getItem() == Items.AIR && !item.getId().equals(CachedItem.AIR_ID) && !item.isAny();
 	}
 
 	public static boolean isNothing(CachedItem item) {
 		return item.getId().equals(CachedItem.AIR_ID);
+	}
+
+	public static boolean hasNoTarget(Either<CachedItem, Identifier> itemOrTag) {
+		return itemOrTag.left().map((item) -> isNothing(item) || item.isAny()).orElse(false);
+	}
+
+	public static boolean isAny(ParticleHolder holder) {
+		return holder.getItemOrTag().left().map(CachedItem::isAny).orElse(false);
+	}
+
+	public static ItemStack getHolderDisplayStack(ParticleHolder holder) {
+		if (!isAny(holder)) {
+			return getDisplayStack(holder.getItemOrTag());
+		}
+		ItemStack sample = EditorSamples.get(holder);
+		if (sample != null) {
+			return sample;
+		}
+		List<ItemStack> samples = EditorSamples.getAll(holder);
+		return samples.isEmpty() ? ItemStack.EMPTY : samples.get(0);
 	}
 
 	public static List<Item> getTagItems(Identifier tag) {
@@ -99,7 +121,10 @@ public class EditorItems {
 
 	public static List<Component> getUnknownTooltip(Either<CachedItem, Identifier> itemOrTag) {
 		return itemOrTag.map(
-				(cachedItem) -> getUnknownTooltip(cachedItem.getId()),
+				(cachedItem) -> cachedItem.isAny() ? List.of(
+						InventoryParticles.text("editor.items.any").withStyle(ChatFormatting.GOLD),
+						InventoryParticles.text("editor.items.any.no_samples").withStyle(ChatFormatting.GRAY)
+				) : getUnknownTooltip(cachedItem.getId()),
 				(tag) -> List.of(
 						InventoryParticles.text("editor.items.unknown_tag"),
 						Component.literal("#" + tag).withStyle(ChatFormatting.GRAY)

@@ -203,7 +203,7 @@ public class GroupRowWidget extends FieldRowWidget {
 		if (mouseX < x || mouseX >= x + 16) {
 			return null;
 		}
-		ItemStack stack = EditorItems.getDisplayStack(this.samplesHolder.getItemOrTag());
+		ItemStack stack = EditorItems.getHolderDisplayStack(this.samplesHolder);
 		return stack.isEmpty() ? null : stack;
 	}
 
@@ -214,6 +214,9 @@ public class GroupRowWidget extends FieldRowWidget {
 		if (holderStack != null && this.samplesHolder != null) {
 			List<Component> tooltip = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), holderStack));
 			this.samplesHolder.getItemOrTag().ifRight((tag) -> tooltip.add(InventoryParticles.text("editor.items.tag", "#" + tag).withStyle(ChatFormatting.GOLD)));
+			if (EditorItems.isAny(this.samplesHolder)) {
+				tooltip.add(InventoryParticles.text("editor.items.any").withStyle(ChatFormatting.GOLD));
+			}
 			return tooltip;
 		}
 
@@ -237,12 +240,12 @@ public class GroupRowWidget extends FieldRowWidget {
 
 	public static RowIcon itemIcon(ParticleHolder holder) {
 		return (context, x, y) -> {
-			ItemStack stack = EditorItems.getDisplayStack(holder.getItemOrTag());
+			ItemStack stack = EditorItems.getHolderDisplayStack(holder);
 			if (!stack.isEmpty()) {
 				context.item(stack, x, y);
 				return;
 			}
-			if (!holder.getItemOrTag().left().map(EditorItems::isNothing).orElse(false)) {
+			if (!EditorItems.hasNoTarget(holder.getItemOrTag())) {
 				EditorItems.renderUnknown(context, x, y);
 			}
 		};
