@@ -31,14 +31,15 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 	protected void renderEntry(GuiGraphicsExtractor context, SpriteChoice choice, int x, int y) {
 		int size = 16;
 		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
-			int backgroundColor = 0xFFC6C6C6;
+			boolean dynamic = choice.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
+			int backgroundColor = dynamic ? 0xFFBA62CE : 0xFFC6C6C6;
 			context.fill(x, y, x + size, y + size, backgroundColor);
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				int standardColor = 0xFF373737;
 				context.fill(x + 2, y + 2, x + size - 2, y + size - 2, standardColor);
 				return;
 			}
-			if (choice.sprite().equals(ParticleSpawnAreaId.ITEM_SPAWN_AREA)) {
+			if (dynamic) {
 				context.item(ItemStackUtils.create(Items.DIAMOND_SWORD), x, y);
 				return;
 			}
@@ -63,12 +64,15 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 		List<Component> tooltip = new ArrayList<>();
 		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
 			ParticleSpawnAreaId spawnArea = new ParticleSpawnAreaId(choice.sprite());
+			if (choice.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA)) {
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.dynamic"));
+				tooltip.add(Component.literal(spawnArea.asString()).withStyle(ChatFormatting.DARK_GRAY));
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.dynamic.description").withStyle(ChatFormatting.GRAY));
+				return tooltip;
+			}
 			tooltip.add(Component.literal(spawnArea.asString()));
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				tooltip.add(InventoryParticles.text("editor.spawn_areas.standard").withStyle(ChatFormatting.GRAY));
-			}
-			if (choice.sprite().equals(ParticleSpawnAreaId.ITEM_SPAWN_AREA)) {
-				tooltip.add(InventoryParticles.text("editor.spawn_areas.item").withStyle(ChatFormatting.GRAY));
 			}
 			return tooltip;
 		}
@@ -90,6 +94,11 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 	public record SpriteChoice(Identifier sprite, Identifier atlas) {
 
 		public static int compare(SpriteChoice first, SpriteChoice second) {
+			boolean firstDynamic = first.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
+			boolean secondDynamic = second.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
+			if (firstDynamic != secondDynamic) {
+				return firstDynamic ? -1 : 1;
+			}
 			int result = compareNatural(first.sprite().toString(), second.sprite().toString());
 			return result != 0 ? result : first.atlas().compareTo(second.atlas());
 		}

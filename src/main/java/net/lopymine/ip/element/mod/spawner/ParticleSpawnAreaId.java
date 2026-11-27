@@ -13,9 +13,13 @@ public class ParticleSpawnAreaId {
 	public static final String FOLDER_NAME = "spawn_areas";
 	public static final Identifier STANDARD_SPAWN_AREA = spawnAreaId(InventoryParticles.MOD_ID, "standard.png");
 	public static final ParticleSpawnAreaId STANDARD_SPAWN_AREA_ID = new ParticleSpawnAreaId(STANDARD_SPAWN_AREA);
-	public static final Identifier ITEM_SPAWN_AREA = spawnAreaId(InventoryParticles.MOD_ID, "item.png");
+	public static final String DYNAMIC_KEYWORD = "#dynamic";
+	public static final Identifier DYNAMIC_SPAWN_AREA = spawnAreaId(InventoryParticles.MOD_ID, "dynamic.png");
 
 	public static final Codec<ParticleSpawnAreaId> CODEC = Codec.STRING.comapFlatMap((s) -> {
+		if (DYNAMIC_KEYWORD.equals(s)) {
+			return DataResult.success(new ParticleSpawnAreaId(DYNAMIC_SPAWN_AREA));
+		}
 		String path = s.endsWith(".png") ? s : s + ".png";
 		if (s.contains(":")) {
 			return Identifier.read(path).map((id) -> new ParticleSpawnAreaId(spawnAreaId(id.getNamespace(), id.getPath()), id));
@@ -41,7 +45,7 @@ public class ParticleSpawnAreaId {
 	}
 
 	public static boolean isVirtual(Identifier id) {
-		return STANDARD_SPAWN_AREA.equals(id) || ITEM_SPAWN_AREA.equals(id);
+		return STANDARD_SPAWN_AREA.equals(id) || DYNAMIC_SPAWN_AREA.equals(id);
 	}
 
 	private boolean initialized;
@@ -55,7 +59,7 @@ public class ParticleSpawnAreaId {
 		}
 		this.initialized = true;
 
-		if (ITEM_SPAWN_AREA.equals(this.id)) {
+		if (DYNAMIC_SPAWN_AREA.equals(this.id)) {
 			this.area = ItemShapeSpawnArea.INSTANCE;
 			return this.area;
 		}
@@ -72,6 +76,9 @@ public class ParticleSpawnAreaId {
 	}
 
 	public String asString() {
+		if (DYNAMIC_SPAWN_AREA.equals(this.id)) {
+			return DYNAMIC_KEYWORD;
+		}
 		String prefix = "%s/%s/".formatted(InventoryParticles.MOD_ID, FOLDER_NAME);
 		String path = this.id.getPath().startsWith(prefix) ? this.id.getPath().substring(prefix.length()) : this.id.getPath();
 		return this.id.getNamespace().equals(InventoryParticles.MOD_ID) ? path : "%s:%s".formatted(this.id.getNamespace(), path);

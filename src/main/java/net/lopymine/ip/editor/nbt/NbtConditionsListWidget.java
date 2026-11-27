@@ -39,7 +39,7 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, selectionColor);
 			context.fill(x - 2, y - 2, x - 1, y + LINE_HEIGHT - 2, 0xFFFFFFFF);
 		} else if (this.highlighted.test(line)) {
-			int highlightColor = 0x405080FF;
+			int highlightColor = 0x50BA62CE;
 			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, highlightColor);
 		}
 

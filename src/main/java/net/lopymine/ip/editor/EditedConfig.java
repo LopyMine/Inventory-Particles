@@ -197,9 +197,11 @@ public class EditedConfig {
 	}
 
 	public Path getTargetFile() {
-		return this.session.getWorkFolder()
-				.resolve(ParticlesPackLayout.particlesFolder(this.getNamespace()))
-				.resolve(this.getTargetPath() + AbstractConfigsManager.CONFIG_EXTENSION);
+		return this.session.getWorkFolder().resolve(this.getPackRelativePath());
+	}
+
+	public String getPackRelativePath() {
+		return "%s/%s%s".formatted(ParticlesPackLayout.particlesFolder(this.getNamespace()), this.getTargetPath(), AbstractConfigsManager.CONFIG_EXTENSION);
 	}
 
 	public void apply() throws IOException {

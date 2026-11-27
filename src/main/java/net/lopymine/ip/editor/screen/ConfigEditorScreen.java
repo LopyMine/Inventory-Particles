@@ -103,7 +103,7 @@ public class ConfigEditorScreen extends EditorScreen {
 				.build());
 		this.withTooltip(this.pathButton, () -> EditorTooltips.of(
 				InventoryParticles.text("editor.config.name.tooltip"),
-				Component.literal(this.edited.getFullPath())
+				Component.literal(this.edited.getPackRelativePath())
 		));
 
 		if (this.edited.hasParent()) {

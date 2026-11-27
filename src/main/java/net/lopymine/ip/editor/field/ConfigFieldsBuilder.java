@@ -86,7 +86,7 @@ public class ConfigFieldsBuilder {
 		if (object instanceof ParticleHolder holder) {
 			this.currentHolder = holder;
 		}
-		for (Field field : FieldAccess.getFields(object.getClass())) {
+		for (Field field : getOrderedFields(object.getClass())) {
 			String name = field.getName();
 			if (name.equals("copyVisualFrom")) {
 				continue;
@@ -102,6 +102,20 @@ public class ConfigFieldsBuilder {
 			}
 		}
 		this.currentHolder = previousHolder;
+	}
+
+	private static List<Field> getOrderedFields(Class<?> type) {
+		List<Field> fields = FieldAccess.getFields(type);
+		if (type != ParticleHolder.class) {
+			return fields;
+		}
+		List<String> order = List.of("name", "itemOrTag", "spawnArea", "spawnCount", "spawnFrequency", "speedCoefficient", "color", "match", "nbtCondition");
+		List<Field> ordered = new ArrayList<>(fields);
+		ordered.sort(Comparator.comparingInt((field) -> {
+			int index = order.indexOf(field.getName());
+			return index == -1 ? order.size() : index;
+		}));
+		return ordered;
 	}
 
 	private void addField(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {

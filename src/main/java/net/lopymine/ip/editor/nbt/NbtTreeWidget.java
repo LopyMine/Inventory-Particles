@@ -107,7 +107,7 @@ public class NbtTreeWidget extends LineListWidget<NbtTreeWidget.Row> {
 	protected void renderLine(GuiGraphicsExtractor context, Font font, Row row, int x, int y, int width, boolean hovered) {
 		RowState state = this.states.apply(row);
 		if (this.highlighted.test(row)) {
-			int highlightColor = 0x405080FF;
+			int highlightColor = 0x50BA62CE;
 			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, highlightColor);
 		} else if (state == RowState.CONDITION) {
 			int conditionColor = 0x40FFDD00;

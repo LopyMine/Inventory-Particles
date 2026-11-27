@@ -21,7 +21,7 @@ public class EditorSpriteSources {
 	public static List<Source> createSpawnAreas(@Nullable EditorPackResources resources) {
 		Map<Identifier, TextureAtlasSprite> areas = new LinkedHashMap<>();
 		areas.put(ParticleSpawnAreaId.STANDARD_SPAWN_AREA, null);
-		areas.put(ParticleSpawnAreaId.ITEM_SPAWN_AREA, null);
+		areas.put(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA, null);
 		String folder = "%s/%s".formatted(InventoryParticles.MOD_ID, ParticleSpawnAreaId.FOLDER_NAME);
 		ResourceManager manager = resources == null ? Minecraft.getInstance().getResourceManager() : resources.getResourceManager();
 		manager.listResources(folder, (id) -> id.getPath().endsWith(".png")).keySet().forEach((id) -> areas.put(id, null));
