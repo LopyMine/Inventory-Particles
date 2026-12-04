@@ -181,7 +181,7 @@ public class FieldValues {
 			return cachedItem.isAny() ? CachedItem.any() : new CachedItem(cachedItem.getId());
 		}
 		if (value instanceof ParticleSpawnAreaId spawnAreaId) {
-			return new ParticleSpawnAreaId(spawnAreaId.getId());
+			return spawnAreaId.copy();
 		}
 		if (value instanceof IntegerRange range) {
 			return new IntegerRange(range.getMin(), range.getMax());

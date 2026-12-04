@@ -1,43 +1,59 @@
 {
-	"keywords": [
-		"tnt"
-	],
+	"priority": 1000,
+	"item_filters": {
+		"id_keywords": [
+			"tnt"
+		]
+	},
+
 	"particles": [
 		{
-			"id": "dust/gunpowder_dust",
-			"spawn_count": [2, 4],
-			"spawn_frequency": [10, 20],
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "dust/gunpowder_dust",
+
+			"basic_holder": {
+				"spawn_area": "standard",
+
+				"spawn_count": [2, 4],
+				"spawn_frequency": [10, 20],
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		},
 		{
-			"id": "vanilla/generic/sand/sand_sand",
-			"spawn_count": [0, 1],
-			"spawn_frequency": [10, 40],
-			"speed_coefficient": 0.1,
-			"color": {
-				"mode": "gradient_random_static",
-				"values": ["#C8C08E", "#E8E0AE"],
-				"speed": 5.0
-			},
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "vanilla/generic/sand/sand_sand",
+
+			"basic_holder": {
+				"spawn_area": "standard",
+
+				"spawn_count": [0, 1],
+				"spawn_frequency": [10, 40],
+				"speed_coefficient": 0.1,
+				"color": {
+					"mode": "gradient_random_static",
+					"values": ["#C8C08E", "#E8E0AE"],
+					"speed": 5
+				},
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		},
 		{
-			"id": "vanilla/generic/sand/sand_sand_additional_small",
-			"spawn_count": [0, 1],
-			"spawn_frequency": [10, 40],
-			"speed_coefficient": 0.1,
-			"color": {
-				"mode": "gradient_random_static",
-				"values": ["#C8C08E", "#E8E0AE"],
-				"speed": 5.0
-			},
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "vanilla/generic/sand/sand_sand_additional_small",
+
+			"basic_holder": {
+				"spawn_area": "standard",
+
+				"spawn_count": [0, 1],
+				"spawn_frequency": [10, 40],
+				"speed_coefficient": 0.1,
+				"color": {
+					"mode": "gradient_random_static",
+					"values": ["#C8C08E", "#E8E0AE"],
+					"speed": 5
+				},
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1000
+	]
 }

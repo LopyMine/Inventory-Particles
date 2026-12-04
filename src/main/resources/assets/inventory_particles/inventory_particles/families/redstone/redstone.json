@@ -1,18 +1,24 @@
 {
-	"keywords": [
-		"redstone"
-	],
+	"priority": 1730,
+	"item_filters": {
+		"id_keywords": [
+			"redstone"
+		]
+	},
+
 	"particles": [
 		{
-			"id": "redstone/redstone",
-			"spawn_count": [1, 2],
-			"spawn_frequency": [1, 4],
-			"speed_coefficient": 0.15,
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "redstone/redstone",
+
+			"basic_holder": {
+				"spawn_area": "standard",
+
+				"spawn_count": [1, 2],
+				"spawn_frequency": [1, 4],
+				"speed_coefficient": 0.15,
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1730
+	]
 }

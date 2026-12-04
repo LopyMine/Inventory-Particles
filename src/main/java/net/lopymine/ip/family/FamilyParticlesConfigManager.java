@@ -5,6 +5,8 @@ import java.util.*;
 import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
+import net.lopymine.ip.config.particle.ParticleConfig;
+import net.lopymine.ip.resourcepack.manager.ParticlesConfigsManager;
 import net.lopymine.ip.resourcepack.manager.AbstractConfigsManager;
 import net.lopymine.mossylib.logger.MossyLogger;
 import net.minecraft.resources.Identifier;
@@ -19,6 +21,7 @@ public class FamilyParticlesConfigManager extends AbstractConfigsManager<FamilyP
 
 	private final Map<Identifier, FamilyParticleConfig> registeredConfigsMap = new HashMap<>();
 	private final List<FamilyParticleConfig> registeredConfigs = new ArrayList<>();
+	private final Set<String> legacyPacks = new LinkedHashSet<>();
 
 	private static final FamilyParticlesConfigManager INSTANCE = new FamilyParticlesConfigManager();
 
@@ -64,12 +67,43 @@ public class FamilyParticlesConfigManager extends AbstractConfigsManager<FamilyP
 	}
 
 	@Override
+	protected void register(LoadedConfig<FamilyParticleConfig> config) {
+		super.register(config);
+		if (config.config().isLegacy()) {
+			this.legacyPacks.add(config.sourcePackId());
+		}
+	}
+
+	@Override
 	public void reload() {
 		this.registeredConfigsMap.clear();
 		this.registeredConfigs.clear();
+		this.legacyPacks.clear();
 		super.reload();
 		this.getFallbackConfig();
 		this.registeredConfigs.sort(Comparator.comparingInt(FamilyParticleConfig::getPriority).reversed());
+		this.registeredConfigs.forEach(this::resolveParticles);
+
+		if (!this.legacyPacks.isEmpty()) {
+			this.getLogger().warn("Found particle families in the old format, they were converted while loading, but the old format will be removed in the next major version. Open them in the in-game editor and save, or rewrite them by hand. Packs: {}", String.join(", ", this.legacyPacks));
+		}
+	}
+
+	private void resolveParticles(FamilyParticleConfig config) {
+		for (FamilyParticle particle : config.getParticles()) {
+			Identifier parentId = particle.getCopyVisualFrom();
+			ParticleConfig parent = null;
+			if (parentId != null) {
+				List<ParticleConfig> parents = ParticlesConfigsManager.REGISTERED_CONFIGS.get(ParticlesConfigsManager.getParticleConfigId(parentId));
+				if (parents == null || parents.isEmpty()) {
+					this.getLogger().error("Particle family \"{}\" copies visuals from \"{}\", but there is no such particle config, so this particle will be skipped!", config.getLocation(), parentId);
+					particle.setResolved(null);
+					continue;
+				}
+				parent = parents.get(0);
+			}
+			particle.setResolved(particle.resolve(parent));
+		}
 	}
 
 	@NotNull

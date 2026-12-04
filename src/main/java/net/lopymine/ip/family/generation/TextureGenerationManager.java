@@ -5,7 +5,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.element.texture.*;
-import net.lopymine.ip.family.FamilyParticleData.*;
+import net.lopymine.ip.config.particle.PaletteTextures.PaletteMatching;
 import net.lopymine.ip.family.atlas.manager.*;
 import net.lopymine.ip.family.cache.*;
 import net.lopymine.ip.utils.*;
@@ -24,7 +24,7 @@ public class TextureGenerationManager {
 
 	private static final Map<Identifier, Optional<NativeImage>> TEMPLATES = new ConcurrentHashMap<>();
 
-	public static GeneratedTextures generateWithReplace(RenderedItemImage renderedItemImage, Identifier itemId, Item item, ArrayList<Identifier> textures, TextureGenerationMode textureGenerationMode) {
+	public static GeneratedTextures generateWithReplace(RenderedItemImage renderedItemImage, Identifier itemId, Item item, ArrayList<Identifier> textures, PaletteMatching paletteMatching) {
 		if (textures.isEmpty()) {
 			return new GeneratedTextures(new ArrayList<>(), new ArrayList<>());
 		}
@@ -32,7 +32,7 @@ public class TextureGenerationManager {
 		ArrayList<ITexture> list = new ArrayList<>();
 		ArrayList<Integer> colors = new ArrayList<>();
 
-		SourceColors sourceColors = NativeImageUtils.clusterColors(renderedItemImage.getImage(), textureGenerationMode);
+		SourceColors sourceColors = NativeImageUtils.clusterColors(renderedItemImage.getImage(), paletteMatching);
 
 		for (Identifier texture : textures) {
 			try {
@@ -65,7 +65,7 @@ public class TextureGenerationManager {
 	}
 
 	@Nullable
-	private static NativeImage getTemplate(Identifier texture) {
+	public static NativeImage getTemplate(Identifier texture) {
 		Optional<NativeImage> cached = TEMPLATES.get(texture);
 		if (cached != null) {
 			return cached.orElse(null);
@@ -86,4 +86,7 @@ public class TextureGenerationManager {
 		TEMPLATES.clear();
 	}
 
+	public record GeneratedTextures(ArrayList<ITexture> textures, @Nullable ArrayList<Integer> colors) {
+
+	}
 }

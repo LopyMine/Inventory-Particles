@@ -16,6 +16,11 @@ import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.EditorSpriteSources.Source;
 import net.lopymine.ip.editor.EditorSpriteSources.Workspace;
 import net.lopymine.ip.editor.field.FieldValues.Variant;
+import net.lopymine.ip.editor.family.FamilyNbtHolders;
+import net.lopymine.ip.family.*;
+import net.lopymine.ip.family.FamilyMatcher.RuleType;
+import net.lopymine.ip.family.ItemFilters.WhitelistAndBlacklist;
+import net.lopymine.ip.family.generation.TextureGenerationManager;
 import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.editor.screen.*;
 import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
@@ -49,7 +54,7 @@ public class ConfigFieldsBuilder {
 	private final Runnable onChange;
 	private final Runnable rebuild;
 	@Nullable
-	private final EditedConfig edited;
+	private final EditedSource edited;
 	@Nullable
 	private final String lockedItemId;
 
@@ -60,8 +65,10 @@ public class ConfigFieldsBuilder {
 
 	@Nullable
 	private ParticleHolder currentHolder;
+	@Nullable
+	private FamilyParticle currentFamilyParticle;
 
-	public ConfigFieldsBuilder(FieldsPanelWidget panel, Runnable onChange, Runnable rebuild, @Nullable EditedConfig edited, @Nullable String lockedItemId) {
+	public ConfigFieldsBuilder(FieldsPanelWidget panel, Runnable onChange, Runnable rebuild, @Nullable EditedSource edited, @Nullable String lockedItemId) {
 		this.panel = panel;
 		this.onChange = onChange;
 		this.rebuild = rebuild;
@@ -69,47 +76,218 @@ public class ConfigFieldsBuilder {
 		this.lockedItemId = lockedItemId;
 	}
 
-	public List<FieldRowWidget> build(ParticleConfig config) {
+	public List<FieldRowWidget> build(Object config) {
 		this.rows.clear();
 		this.defaultResets.clear();
 		this.originalResets.clear();
 		this.objectGroups.clear();
 
-		this.walkObject(config, null, 0, "", new Scope(null, false));
+		this.walkObject(config, null, 0, "", new Scope(null, false, this.edited));
 		this.addGroupResets();
+		this.addEmptyRows();
 
 		return List.copyOf(this.rows);
 	}
 
+	private void addEmptyRows() {
+		for (int i = 0; i < this.rows.size(); i++) {
+			if (!(this.rows.get(i) instanceof GroupRowWidget group)) {
+				continue;
+			}
+			boolean empty = i + 1 >= this.rows.size() || !isDescendant(this.rows.get(i + 1), group);
+			if (empty) {
+				this.rows.add(i + 1, new EmptyRowWidget(group.getIndent() + 1, group));
+			}
+		}
+	}
+
 	private void walkObject(Object object, @Nullable GroupRowWidget group, int indent, String path, Scope scope) {
+		if (object instanceof FamilyParticle particle) {
+			this.walkFamilyParticle(particle, group, indent, path, scope);
+			return;
+		}
+
+		boolean familyVisual = this.currentFamilyParticle != null && object instanceof ParticleConfig;
+		Set<String> hiddenFields = familyVisual ? Set.of("copyVisualFrom", "palette", "holders") : Set.of("copyVisualFrom", "palette");
 		ParticleHolder previousHolder = this.currentHolder;
 		if (object instanceof ParticleHolder holder) {
 			this.currentHolder = holder;
 		}
+		if (object instanceof FamilyBasicHolder basicHolder) {
+			this.currentHolder = FamilyNbtHolders.get(basicHolder);
+		}
 		for (Field field : getOrderedFields(object.getClass())) {
 			String name = field.getName();
-			if (name.equals("copyVisualFrom")) {
+			if (hiddenFields.contains(name)) {
 				continue;
 			}
 
 			FieldAccess access = field.getType() == Optional.class ? FieldAccess.ofOptional(object, field) : FieldAccess.of(object, field);
 			String fieldPath = path.isEmpty() ? name : "%s.%s".formatted(path, name);
-			Scope fieldScope = indent == 0 ? new Scope(ROOT_KEYS.get(name), scope.locked()) : scope;
+			Scope fieldScope = object instanceof ParticleConfig ? scope.withKey(ROOT_KEYS.get(name)) : scope;
+
+			if (familyVisual && name.equals("textures")) {
+				this.addFamilyTextures((ParticleConfig) object, access, group, indent, fieldPath, fieldScope);
+				continue;
+			}
 
 			this.addField(access, group, indent, fieldPath, fieldScope, getLabel(name));
 			if (object instanceof ParticleHolder holder && name.equals("nbtCondition")) {
 				this.addNbtAction(holder, fieldPath, fieldScope);
 			}
+			if (object instanceof FamilyBasicHolder basicHolder && name.equals("nbtCondition")) {
+				this.addNbtAction(FamilyNbtHolders.get(basicHolder), fieldPath, fieldScope, () -> FamilyNbtHolders.apply(basicHolder));
+			}
 		}
 		this.currentHolder = previousHolder;
 	}
 
+	private void walkFamilyParticle(FamilyParticle particle, @Nullable GroupRowWidget group, int indent, String path, Scope scope) {
+		FamilyParticle previousFamilyParticle = this.currentFamilyParticle;
+		this.currentFamilyParticle = particle;
+
+		FieldAccess parentAccess = this.createParentAccess(particle);
+		TextRowWidget parentRow = new TextRowWidget(indent, group, getLabel("copyVisualFrom"), parentAccess, this.onChange);
+		if (!this.isDisabled(scope)) {
+			parentRow.addAction(FieldAction.pickParticle(() -> this.openParticlePicker(parentAccess)));
+			if (particle.getCopyVisualFrom() != null) {
+				parentRow.addAction(FieldAction.delete(() -> {
+					parentAccess.set(null);
+					this.onChange.run();
+					this.rebuild.run();
+				}));
+			}
+		}
+		this.addValueRow(parentRow, parentAccess, scope, "%s.copyVisualFrom".formatted(path));
+
+		this.walkObject(particle.getVisual(), group, indent, "%s.visual".formatted(path), scope.withInheritance(this.createInheritance(particle)));
+
+		Field basicHolder = findField(FamilyParticle.class, "basicHolder");
+		if (basicHolder != null) {
+			this.addField(FieldAccess.of(particle, basicHolder), group, indent, "%s.basicHolder".formatted(path), scope, getLabel("basicHolder"));
+		}
+
+		this.currentFamilyParticle = previousFamilyParticle;
+	}
+
+	private FieldAccess createParentAccess(FamilyParticle particle) {
+		return new FieldAccess() {
+			@Override
+			public String name() {
+				return "copyVisualFrom";
+			}
+
+			@Override
+			public Class<?> type() {
+				return Identifier.class;
+			}
+
+			@Override
+			@Nullable
+			public Object get() {
+				return particle.getCopyVisualFrom();
+			}
+
+			@Override
+			public void set(@Nullable Object value) {
+				particle.setCopyVisualFrom(value instanceof Identifier id && !id.getPath().isEmpty() ? id : null);
+				ConfigFieldsBuilder.this.applyParent(particle);
+			}
+		};
+	}
+
+	private KeyInheritance createInheritance(FamilyParticle particle) {
+		return new KeyInheritance() {
+			@Override
+			public boolean isInherited(String key) {
+				return particle.isInherited(key);
+			}
+
+			@Override
+			public boolean isOverridden(String key) {
+				return particle.getCopyVisualFrom() != null && particle.getKeys().contains(key);
+			}
+
+			@Override
+			public void overrideKey(String key) {
+				particle.getKeys().add(key);
+				ConfigFieldsBuilder.this.onChange.run();
+			}
+
+			@Override
+			public void resetKey(String key) {
+				particle.getKeys().remove(key);
+				ConfigFieldsBuilder.this.applyParent(particle);
+				ConfigFieldsBuilder.this.onChange.run();
+			}
+		};
+	}
+
+	private void applyParent(FamilyParticle particle) {
+		if (this.edited != null) {
+			EditorFamiliesIndex.applyParent(this.edited.getSession(), particle);
+		}
+	}
+
+	private void addFamilyTextures(ParticleConfig visual, FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope) {
+		PaletteTextures palette = visual.getPalette();
+		Function<GroupRowWidget, FieldRowWidget> header = (texturesGroup) -> {
+			List<CycleRowWidget.Option> options = List.of(
+					new CycleRowWidget.Option(getLabel("static_textures"), InventoryParticles.text("editor.field.static_textures.description").withStyle(ChatFormatting.GRAY), () -> this.setTexturesMode(visual, false)),
+					new CycleRowWidget.Option(getLabel("palette_textures"), InventoryParticles.text("editor.field.palette_textures.description").withStyle(ChatFormatting.GRAY), () -> this.setTexturesMode(visual, true))
+			);
+			return new CycleRowWidget(indent + 1, texturesGroup, getLabel("variant"), options, palette == null ? 0 : 1, this.onChange);
+		};
+
+		if (palette == null) {
+			this.addCollection(access, group, indent, path, scope, getLabel("textures"), header);
+			return;
+		}
+
+		GroupRowWidget texturesGroup = this.createGroup(group, indent, getLabel("textures"), path, scope);
+		texturesGroup.addAction(this.createFieldAction(scope));
+		this.addRow(texturesGroup, scope);
+		this.objectGroups.add(texturesGroup);
+		this.addRow(header.apply(texturesGroup), scope);
+		String palettePath = "%spalette".formatted(path.substring(0, path.length() - "textures".length()));
+		this.walkObject(palette, texturesGroup, indent + 1, palettePath, scope);
+	}
+
+	private void setTexturesMode(ParticleConfig visual, boolean toPalette) {
+		if (toPalette == (visual.getPalette() != null)) {
+			return;
+		}
+		visual.setPalette(toPalette ? PaletteTextures.create() : null);
+		if (toPalette) {
+			visual.setTextures(new ArrayList<>());
+		}
+		this.rebuild.run();
+	}
+
+	@Nullable
+	private static Field findField(Class<?> type, String name) {
+		for (Field field : FieldAccess.getFields(type)) {
+			if (field.getName().equals(name)) {
+				return field;
+			}
+		}
+		return null;
+	}
+
 	private static List<Field> getOrderedFields(Class<?> type) {
 		List<Field> fields = FieldAccess.getFields(type);
-		if (type != ParticleHolder.class) {
+		Map<Class<?>, List<String>> orders = Map.of(
+				ParticleHolder.class, List.of("name", "itemOrTag", "spawnArea", "spawnCount", "spawnFrequency", "speedCoefficient", "color", "match", "nbtCondition"),
+				FamilyParticleConfig.class, List.of("priority", "itemFilters", "particles"),
+				ItemFilters.class, List.of("idKeywords", "tags", "mods"),
+				FamilyBasicHolder.class, List.of("spawnArea", "spawnCount", "spawnFrequency", "speedCoefficient", "color", "match", "nbtCondition"),
+				PaletteTextures.class, List.of("templates", "paletteFrom", "paletteMatching"),
+				WhitelistAndBlacklist.class, List.of("whitelist", "blacklist")
+		);
+		List<String> order = orders.get(type);
+		if (order == null) {
 			return fields;
 		}
-		List<String> order = List.of("name", "itemOrTag", "spawnArea", "spawnCount", "spawnFrequency", "speedCoefficient", "color", "match", "nbtCondition");
 		List<Field> ordered = new ArrayList<>(fields);
 		ordered.sort(Comparator.comparingInt((field) -> {
 			int index = order.indexOf(field.getName());
@@ -151,11 +329,7 @@ public class ConfigFieldsBuilder {
 		}
 
 		if (type == ParticleSpawnAreaId.class) {
-			TextRowWidget row = new TextRowWidget(indent, group, label, access, this.onChange);
-			if (!this.isDisabled(scope)) {
-				row.addAction(FieldAction.pickSpawnArea(() -> this.openSpawnAreaPicker(access)));
-			}
-			this.addValueRow(row, access, scope, path);
+			this.addSpawnArea(access, group, indent, path, scope, label, null);
 			return;
 		}
 
@@ -203,6 +377,10 @@ public class ConfigFieldsBuilder {
 	}
 
 	private void addCollection(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {
+		this.addCollection(access, group, indent, path, scope, label, null);
+	}
+
+	private void addCollection(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label, @Nullable Function<GroupRowWidget, FieldRowWidget> header) {
 		Object value = access.get();
 		if (!(value instanceof Collection<?> collection)) {
 			return;
@@ -221,7 +399,7 @@ public class ConfigFieldsBuilder {
 
 		GroupRowWidget listGroup = this.createGroup(group, indent, label, path, scope);
 		listGroup.addAction(this.createFieldAction(scope));
-		if (elementType != null && !this.isDisabled(scope)) {
+		if (elementType != null && !this.isDisabled(scope) && createInstance(elementType) != null) {
 			listGroup.addPermanentAction(FieldAction.add(() -> {
 				Object created = createInstance(elementType);
 				if (created == null) {
@@ -242,7 +420,22 @@ public class ConfigFieldsBuilder {
 				this.panel.toggleGroup(path, true);
 			})));
 		}
+		RuleType ruleType = getRuleType(path);
+		Consumer<Object> addElement = (element) -> {
+			elements.add(element);
+			sync.run();
+			this.panel.toggleGroup(path, true);
+		};
+		if (ruleType != null && !this.isDisabled(scope)) {
+			listGroup.addPermanentAction(this.createRulePickAction(ruleType, addElement));
+		}
+		if (this.currentFamilyParticle != null && access.name().equals("templates") && !this.isDisabled(scope)) {
+			listGroup.addPermanentAction(FieldAction.pickTextures(() -> this.openTemplatePicker((templates) -> templates.forEach(addElement))));
+		}
 		this.addRow(listGroup, scope);
+		if (header != null) {
+			this.addRow(header.apply(listGroup), scope);
+		}
 
 		for (int i = 0; i < elements.size(); i++) {
 			Object element = elements.get(i);
@@ -256,7 +449,22 @@ public class ConfigFieldsBuilder {
 			Scope elementScope = scope.withLocked(scope.locked() || this.isLockedHolder(path, element));
 
 			if (FieldValues.isText(element.getClass())) {
-				this.addRow(new TextRowWidget(indent + 1, listGroup, Component.literal("[%s]".formatted(i)), elementAccess, this.onChange), elementScope);
+				TextRowWidget row = new TextRowWidget(indent + 1, listGroup, Component.literal("[%s]".formatted(i)), elementAccess, this.onChange);
+				if (!this.isDisabled(elementScope)) {
+					if (ruleType != null && element instanceof String) {
+						row.addAction(FieldAction.togglePartial(() -> {
+							elements.set(index, FamilyMatcher.togglePartial(String.valueOf(elements.get(index))));
+							sync.run();
+							this.rebuild.run();
+						}));
+					}
+					row.addAction(FieldAction.delete(() -> {
+						elements.remove(index);
+						sync.run();
+						this.rebuild.run();
+					}));
+				}
+				this.addRow(row, elementScope);
 				continue;
 			}
 
@@ -298,13 +506,89 @@ public class ConfigFieldsBuilder {
 	}
 
 	private void addNbtAction(ParticleHolder holder, String path, Scope scope) {
+		this.addNbtAction(holder, path, scope, () -> {});
+	}
+
+	private void addNbtAction(ParticleHolder holder, String path, Scope scope, Runnable apply) {
 		boolean editable = !this.isDisabled(scope);
+		Runnable onChange = () -> {
+			apply.run();
+			this.onChange.run();
+		};
 		for (FieldRowWidget row : this.rows) {
 			if (row instanceof GroupRowWidget group && group.getKey().equals(path)) {
-				group.addPermanentAction(FieldAction.editNbt(() -> ScreenUtils.set(new NbtConditionsScreen(ScreenUtils.current(), holder, editable, this.onChange))));
+				group.addPermanentAction(FieldAction.editNbt(() -> ScreenUtils.set(new NbtConditionsScreen(ScreenUtils.current(), holder, editable, onChange))));
 				return;
 			}
 		}
+	}
+
+	@Nullable
+	private static RuleType getRuleType(String path) {
+		for (RuleType type : RuleType.values()) {
+			String prefix = "itemFilters.%s.".formatted(type.getFieldName());
+			if (path.equals(prefix + "whitelist") || path.equals(prefix + "blacklist")) {
+				return type;
+			}
+		}
+		return null;
+	}
+
+	private FieldAction createRulePickAction(RuleType type, Consumer<Object> addElement) {
+		return switch (type) {
+			case TAG -> FieldAction.pickTag(() -> this.openTagPicker(null, null, (tag) -> addElement.accept(tag.toString())));
+			case NAMESPACE -> FieldAction.pickNamespace(() -> this.openChoicePicker(
+					InventoryParticles.text("editor.family.pick_namespace"),
+					this.getItemsIndex().getNamespaces(),
+					addElement::accept
+			));
+			case KEYWORD -> FieldAction.pickKeyword(() -> this.openKeywordPicker(addElement));
+		};
+	}
+
+	private void openKeywordPicker(Consumer<Object> addElement) {
+		Screen parent = ScreenUtils.current();
+		EditorItemsIndex index = this.getItemsIndex();
+		ScreenUtils.set(new ItemSelectionScreen(parent, InventoryParticles.text("editor.family.pick_keyword"), index, false, false, (item) -> {
+			String path = index.getId(item).getPath();
+			List<String> keywords = new ArrayList<>(FamilyMatcher.getKeys(path));
+			keywords.add(FamilyMatcher.PARTIAL_PREFIX + path);
+			ScreenUtils.set(new ChoiceScreen(parent, InventoryParticles.text("editor.family.pick_keyword"), keywords, (keyword) -> {
+				addElement.accept(keyword);
+				ScreenUtils.set(parent);
+			}));
+		}));
+	}
+
+	private void openChoicePicker(Component title, List<String> options, Consumer<String> onPick) {
+		Screen parent = ScreenUtils.current();
+		ScreenUtils.set(new ChoiceScreen(parent, title, options, (choice) -> {
+			onPick.accept(choice);
+			ScreenUtils.set(parent);
+		}));
+	}
+
+	private void openParticlePicker(FieldAccess access) {
+		if (this.edited == null) {
+			return;
+		}
+		Screen parent = ScreenUtils.current();
+		ScreenUtils.set(new ConfigSelectionScreen(parent, InventoryParticles.text("editor.family.pick_particle"), this.edited.getSession(), null, (entry) -> {
+			access.set(InventoryParticles.id(entry.namespace(), entry.path()));
+			this.onChange.run();
+			ScreenUtils.set(parent);
+		}));
+	}
+
+	private void openTemplatePicker(Consumer<List<Identifier>> onPick) {
+		Screen parent = ScreenUtils.current();
+		PackEditSession session = this.edited == null ? null : this.edited.getSession();
+		EditorPackResources resources = session == null ? null : session.getResources();
+		Workspace workspace = this.createWorkspace(session, ParticlesPackLayout::familyTexturesFolder, "editor.family.templates.open_folder.tooltip", () -> EditorSpriteSources.createFamilyTemplates(resources));
+		ScreenUtils.set(new SpriteSelectionScreen(parent, InventoryParticles.text("editor.family.templates.title"), EditorSpriteSources.createFamilyTemplates(resources), workspace, null, true, (choices) -> {
+			onPick.accept(choices.stream().map(SpriteChoice::sprite).toList());
+			ScreenUtils.set(parent);
+		}));
 	}
 
 	private void addTexturePickAction(GroupRowWidget elementGroup, Object element, Runnable sync) {
@@ -512,13 +796,128 @@ public class ConfigFieldsBuilder {
 		return new CycleRowWidget(indent, group, label, options, index, this.onChange);
 	}
 
+	private void addSpawnArea(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label, @Nullable Runnable remove) {
+		if (!(access.get() instanceof ParticleSpawnAreaId spawnArea)) {
+			return;
+		}
+
+		boolean editable = !this.isDisabled(scope);
+		FieldAccess primaryAccess = primaryAreaAccess(access);
+		boolean hasFallback = spawnArea.getFallback() != null;
+		GroupRowWidget areaGroup = null;
+		if (hasFallback) {
+			areaGroup = this.createGroup(group, indent, label, path, scope);
+			areaGroup.addAction(this.createFieldAction(scope));
+			if (editable && remove != null) {
+				areaGroup.addAction(FieldAction.delete(remove));
+			}
+			this.addWholeResets(areaGroup, access, path, scope);
+			this.addRow(areaGroup, scope);
+		}
+
+		TextRowWidget row = new TextRowWidget(hasFallback ? indent + 1 : indent, hasFallback ? areaGroup : group, hasFallback ? getLabel("area") : label, primaryAccess, this.onChange);
+		if (editable) {
+			row.addAction(FieldAction.pickSpawnArea(() -> this.openSpawnAreaPicker(primaryAccess)));
+			if (!hasFallback) {
+				row.addAction(FieldAction.addFallback(() -> {
+					if (access.get() instanceof ParticleSpawnAreaId current) {
+						current.setFallback(new ParticleSpawnAreaId(ParticleSpawnAreaId.STANDARD_SPAWN_AREA));
+					}
+					this.onChange.run();
+					this.panel.toggleGroup(path, true);
+					this.rebuild.run();
+				}));
+				if (remove != null) {
+					row.addAction(FieldAction.delete(remove));
+				}
+			}
+		}
+		if (hasFallback) {
+			this.addRow(row, scope);
+		} else {
+			this.addValueRow(row, primaryAccess, scope, path);
+			return;
+		}
+
+		FieldAccess fallbackAccess = fallbackAreaAccess(access);
+		this.addSpawnArea(fallbackAccess, areaGroup, indent + 1, "%s.fallback".formatted(path), scope, getLabel("fallback"), () -> {
+			if (access.get() instanceof ParticleSpawnAreaId current && current.getFallback() != null) {
+				current.setFallback(current.getFallback().getFallback());
+			}
+			this.onChange.run();
+			this.rebuild.run();
+		});
+	}
+
+	private static FieldAccess primaryAreaAccess(FieldAccess access) {
+		return new FieldAccess() {
+			@Override
+			public String name() {
+				return access.name();
+			}
+
+			@Override
+			public Class<?> type() {
+				return ParticleSpawnAreaId.class;
+			}
+
+			@Override
+			@Nullable
+			public Object get() {
+				return access.get();
+			}
+
+			@Override
+			public void set(@Nullable Object value) {
+				if (value instanceof ParticleSpawnAreaId area && access.get() instanceof ParticleSpawnAreaId current) {
+					area.setFallback(current.getFallback());
+				}
+				access.set(value);
+			}
+
+			@Override
+			@Nullable
+			public Object defaultValue() {
+				return access.defaultValue();
+			}
+		};
+	}
+
+	private static FieldAccess fallbackAreaAccess(FieldAccess access) {
+		return new FieldAccess() {
+			@Override
+			public String name() {
+				return "fallback";
+			}
+
+			@Override
+			public Class<?> type() {
+				return ParticleSpawnAreaId.class;
+			}
+
+			@Override
+			@Nullable
+			public Object get() {
+				return access.get() instanceof ParticleSpawnAreaId current ? current.getFallback() : null;
+			}
+
+			@Override
+			public void set(@Nullable Object value) {
+				if (access.get() instanceof ParticleSpawnAreaId current) {
+					current.setFallback(value instanceof ParticleSpawnAreaId area ? area : null);
+				}
+			}
+		};
+	}
+
 	private void openSpawnAreaPicker(FieldAccess access) {
 		SpriteChoice initial = access.get() instanceof ParticleSpawnAreaId spawnArea ? new SpriteChoice(spawnArea.getId(), EditorSpriteSources.SPAWN_AREAS_ID) : null;
 		Screen parent = ScreenUtils.current();
 		PackEditSession session = this.edited == null ? null : this.edited.getSession();
 		EditorPackResources resources = session == null ? null : session.getResources();
-		Workspace workspace = this.createWorkspace(session, ParticlesPackLayout::spawnAreasFolder, "editor.spawn_areas.open_folder.tooltip", () -> EditorSpriteSources.createSpawnAreas(resources));
-		ScreenUtils.set(new SpriteSelectionScreen(parent, InventoryParticles.text("editor.spawn_areas.title"), EditorSpriteSources.createSpawnAreas(resources), workspace, initial, false, (choices) -> {
+		boolean family = this.currentFamilyParticle != null;
+		Workspace workspace = this.createWorkspace(session, ParticlesPackLayout::spawnAreasFolder, "editor.spawn_areas.open_folder.tooltip", () -> EditorSpriteSources.createSpawnAreas(resources, family));
+		ScreenUtils.set(new SpriteSelectionScreen(parent, InventoryParticles.text("editor.spawn_areas.title"), EditorSpriteSources.createSpawnAreas(resources, family), workspace, initial, false, (choices) -> {
 			access.set(new ParticleSpawnAreaId(choices.get(0).sprite()));
 			this.onChange.run();
 			ScreenUtils.set(parent);
@@ -588,6 +987,16 @@ public class ConfigFieldsBuilder {
 		}
 		if (element instanceof ITexture texture) {
 			return GroupRowWidget.textureIcon(texture);
+		}
+		if (element instanceof FamilyParticle particle) {
+			PaletteTextures palette = particle.getVisual().getPalette();
+			if (palette != null && !palette.getTemplates().isEmpty()) {
+				int iconSize = 16;
+				Identifier texture = palette.getTemplates().get(0).withPrefix(TextureGenerationManager.FAMILY_TEXTURES_PREFIX);
+				return (context, x, y) -> DrawUtils.drawTexture(context, texture, x, y, 0, 0, iconSize, iconSize, iconSize, iconSize);
+			}
+			List<ITexture> textures = particle.getVisual().getTextures();
+			return textures.isEmpty() ? null : GroupRowWidget.textureIcon(textures.get(0));
 		}
 		return null;
 	}
@@ -717,7 +1126,7 @@ public class ConfigFieldsBuilder {
 			if (constant.equals(current)) {
 				index = i;
 			}
-			options.add(new CycleRowWidget.Option(Component.literal(constant.toString().toLowerCase(Locale.ROOT)), null, () -> access.set(constant)));
+			options.add(new CycleRowWidget.Option(getEnumLabel(constant), null, () -> access.set(constant)));
 		}
 
 		return new CycleRowWidget(indent, group, label, options, index, this.onChange);
@@ -731,7 +1140,7 @@ public class ConfigFieldsBuilder {
 	}
 
 	private GroupRowWidget createGroup(@Nullable GroupRowWidget group, int indent, Component label, String path, Scope scope) {
-		boolean expanded = this.isDisabled(scope) ? this.panel.isExpanded(path) : !this.panel.isCollapsed(path);
+		boolean expanded = this.panel.isExpanded(path);
 		GroupRowWidget row = new GroupRowWidget(indent, group, label, path, expanded);
 		row.setExpandAction(() -> {
 			this.panel.toggleGroup(path, row.isExpanded());
@@ -741,7 +1150,7 @@ public class ConfigFieldsBuilder {
 	}
 
 	private void addRow(FieldRowWidget row, Scope scope) {
-		row.setInherited(this.isInherited(scope.inheritedKey()));
+		row.setInherited(this.isInherited(scope));
 		row.setLocked(scope.locked());
 		this.rows.add(row);
 	}
@@ -838,30 +1247,31 @@ public class ConfigFieldsBuilder {
 	}
 
 	private boolean isDisabled(Scope scope) {
-		return scope.locked() || this.isInherited(scope.inheritedKey());
+		return scope.locked() || this.isInherited(scope);
 	}
 
-	private boolean isInherited(@Nullable String key) {
-		return key != null && this.edited != null && this.edited.isInherited(key);
+	private boolean isInherited(Scope scope) {
+		return scope.inheritedKey() != null && scope.inheritance() != null && scope.inheritance().isInherited(scope.inheritedKey());
 	}
 
 	@Nullable
 	private FieldAction createFieldAction(Scope scope) {
 		String key = scope.inheritedKey();
-		if (key == null || this.edited == null || scope.locked()) {
+		KeyInheritance inheritance = scope.inheritance();
+		if (key == null || inheritance == null || scope.locked()) {
 			return null;
 		}
 
-		if (this.isInherited(key)) {
+		if (inheritance.isInherited(key)) {
 			return FieldAction.override(() -> {
-				this.edited.overrideKey(key);
+				inheritance.overrideKey(key);
 				this.rebuild.run();
 			});
 		}
 
-		if (this.edited.isOverridden(key)) {
+		if (inheritance.isOverridden(key)) {
 			return FieldAction.reset(() -> {
-				this.edited.resetKey(key);
+				inheritance.resetKey(key);
 				this.rebuild.run();
 			});
 		}
@@ -884,6 +1294,9 @@ public class ConfigFieldsBuilder {
 	private static Object copyElement(Object element) {
 		if (element instanceof ParticleHolder holder) {
 			return holder.copy();
+		}
+		if (element instanceof FamilyParticle particle) {
+			return particle.copy();
 		}
 
 		Object copy = FieldValues.copy(element);
@@ -928,6 +1341,9 @@ public class ConfigFieldsBuilder {
 		if (type == String.class) {
 			return "";
 		}
+		if (type == FamilyParticle.class) {
+			return FamilyParticle.create();
+		}
 
 		List<Variant> variants = FieldValues.getVariants(type);
 		if (!variants.isEmpty()) {
@@ -958,6 +1374,11 @@ public class ConfigFieldsBuilder {
 		return getCodec(type) != null;
 	}
 
+	private static Component getEnumLabel(Object constant) {
+		String name = constant.toString().toLowerCase(Locale.ROOT);
+		return Component.translatableWithFallback("%s.editor.enum.%s".formatted(InventoryParticles.MOD_ID, name), name);
+	}
+
 	private static Component getLabel(String name) {
 		return Component.translatableWithFallback("%s.editor.field.%s".formatted(InventoryParticles.MOD_ID, toSnakeCase(name)), prettify(name));
 	}
@@ -979,10 +1400,18 @@ public class ConfigFieldsBuilder {
 		return Character.toUpperCase(snake.charAt(0)) + snake.substring(1);
 	}
 
-	private record Scope(@Nullable String inheritedKey, boolean locked) {
+	private record Scope(@Nullable String inheritedKey, boolean locked, @Nullable KeyInheritance inheritance) {
 
 		private Scope withLocked(boolean locked) {
-			return new Scope(this.inheritedKey, locked);
+			return new Scope(this.inheritedKey, locked, this.inheritance);
+		}
+
+		private Scope withKey(@Nullable String inheritedKey) {
+			return new Scope(inheritedKey, this.locked, this.inheritance);
+		}
+
+		private Scope withInheritance(KeyInheritance inheritance) {
+			return new Scope(this.inheritedKey, this.locked, inheritance);
 		}
 	}
 }

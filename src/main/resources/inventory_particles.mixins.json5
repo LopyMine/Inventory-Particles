@@ -36,6 +36,7 @@
 		"ScreenHandlerMixin",
 		"ScreenMixin",
 		"TextureAtlasAccessor",
+		"SpriteContentsAccessor",
 		"MouseMixin",
 		"MinecraftRenderCallMixin"
 	],

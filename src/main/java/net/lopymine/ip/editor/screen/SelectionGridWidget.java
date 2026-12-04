@@ -8,13 +8,14 @@ import net.lopymine.ip.editor.widget.EditorScrollArea;
 import net.lopymine.ip.utils.InputUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 //? if >=1.21.11 {
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class SelectionGridWidget<T> extends EditorScrollArea {
@@ -70,6 +71,10 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 	protected abstract void renderEntry(GuiGraphicsExtractor context, T entry, int x, int y);
 
 	protected abstract List<Component> getEntryTooltip(T entry);
+
+	protected int getEntryBackground(T entry) {
+		return 0;
+	}
 
 	protected void finishEntriesRendering() {
 	}
@@ -220,6 +225,10 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 				int x = left + column * CELL_SIZE;
 				int y = top + row * CELL_SIZE - scroll;
 
+				int background = this.getEntryBackground(entry);
+				if (background != 0) {
+					context.fill(x + 1, y + 1, x + CELL_SIZE - 1, y + CELL_SIZE - 1, background);
+				}
 				this.renderEntry(context, entry, x + 2, y + 2);
 			}
 		}
@@ -249,7 +258,13 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 		this.extractScrollbar(context, mouseX, mouseY);
 
 		if (this.entries.isEmpty()) {
-			context.centeredText(Minecraft.getInstance().font, this.getEmptyText(), this.getX() + this.getWidth() / 2, this.getY() + this.getHeight() / 2, -6250336);
+			Font font = Minecraft.getInstance().font;
+			List<FormattedCharSequence> lines = font.split(this.getEmptyText(), Math.max(20, this.getWidth() - PADDING * 4));
+			int lineY = this.getY() + (this.getHeight() - lines.size() * (font.lineHeight + 1)) / 2;
+			for (FormattedCharSequence line : lines) {
+				context.centeredText(font, line, this.getX() + this.getWidth() / 2, lineY, -6250336);
+				lineY += font.lineHeight + 1;
+			}
 			return;
 		}
 

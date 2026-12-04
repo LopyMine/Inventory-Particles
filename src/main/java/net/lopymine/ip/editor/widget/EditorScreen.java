@@ -1,8 +1,10 @@
 package net.lopymine.ip.editor.widget;
 
+import java.util.*;
 import lombok.Getter;
 import net.lopymine.ip.editor.EditorReturnSession;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
+import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.yacl.custom.MossyScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //? if <1.21.11 {
@@ -17,6 +19,8 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 	@Getter
 	@Nullable
 	private ReturnToGameButton returnButton;
+
+	private final List<Panel> panels = new ArrayList<>();
 
 	protected EditorScreen(Component title) {
 		super(title);
@@ -51,7 +55,20 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 		CursorTooltipPositioner.renderPending(context);
 	}
 
-	protected void renderPanels(GuiGraphicsExtractor context) { }
+	protected void renderPanels(GuiGraphicsExtractor context) {
+		for (Panel panel : this.panels) {
+			BackgroundRenderer.drawTransparencyBackground(context, panel.x(), panel.y(), panel.width(), panel.height(), true);
+		}
+	}
+
+	protected void clearPanels() {
+		this.panels.clear();
+	}
+
+	protected void addPanel(int x, int y, int width, int height) {
+		int padding = 6;
+		this.panels.add(new Panel(x - padding, y - padding, width + padding * 2, height + padding * 2));
+	}
 
 	//? if >=26.1 {
 	@Override
@@ -91,5 +108,9 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 		/*this.renderBackground(context);
 		super.render(context, mouseX, mouseY, deltaTicks);
 		*///?}
+	}
+
+	private record Panel(int x, int y, int width, int height) {
+
 	}
 }

@@ -1,29 +1,32 @@
 {
-	"keywords": {
-		"whitelist": [
+	"priority": 1148,
+	"item_filters": {
+		"id_keywords": [
 			"torch",
 			"sconce",
 			"campfire",
 			"fire"
-		],
+		]
 	},
+
 	"particles": [
 		{
-			"id": "vanilla/flame/soul_fire_flame",
-			"spawn_area_fallback": "torch_flame.png",
-			"spawn_count": [0, 2],
-			"spawn_frequency": [10, 40],
-			"speed_coefficient": 0.15,
-			"color": {
-				"mode": "gradient",
-				"values": ["#FFFFFFFF", "#FFFFFFFF", "#00FFFFFF"],
-				"speed": 20
-			},
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "vanilla/flame/soul_fire_flame",
+
+			"basic_holder": {
+				"spawn_area": "torch_flame.png",
+
+				"spawn_count": [0, 2],
+				"spawn_frequency": [10, 40],
+				"speed_coefficient": 0.15,
+				"color": {
+					"mode": "gradient",
+					"values": ["#FFFFFFFF", "#FFFFFFFF", "#00FFFFFF"],
+					"speed": 20
+				},
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1148
+	]
 }

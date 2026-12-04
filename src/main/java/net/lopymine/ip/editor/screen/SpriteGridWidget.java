@@ -32,8 +32,13 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 		int size = 16;
 		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
 			boolean dynamic = choice.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
-			int backgroundColor = dynamic ? 0xFFBA62CE : 0xFFC6C6C6;
+			boolean auto = choice.sprite().equals(ParticleSpawnAreaId.AUTO_SPAWN_AREA);
+			int backgroundColor = auto ? 0xFF62B4CE : dynamic ? 0xFFBA62CE : 0xFFC6C6C6;
 			context.fill(x, y, x + size, y + size, backgroundColor);
+			if (auto) {
+				context.item(ItemStackUtils.create(Items.OAK_LEAVES), x, y);
+				return;
+			}
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				int standardColor = 0xFF373737;
 				context.fill(x + 2, y + 2, x + size - 2, y + size - 2, standardColor);
@@ -43,6 +48,10 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 				context.item(ItemStackUtils.create(Items.DIAMOND_SWORD), x, y);
 				return;
 			}
+			DrawUtils.drawTexture(context, this.textures.apply(choice), x, y, 0, 0, size, size, size, size);
+			return;
+		}
+		if (EditorSpriteSources.isFamilyTemplates(choice.atlas())) {
 			DrawUtils.drawTexture(context, this.textures.apply(choice), x, y, 0, 0, size, size, size, size);
 			return;
 		}
@@ -70,10 +79,21 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 				tooltip.add(InventoryParticles.text("editor.spawn_areas.dynamic.description").withStyle(ChatFormatting.GRAY));
 				return tooltip;
 			}
+			if (choice.sprite().equals(ParticleSpawnAreaId.AUTO_SPAWN_AREA)) {
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.auto"));
+				tooltip.add(Component.literal(spawnArea.asString()).withStyle(ChatFormatting.DARK_GRAY));
+				tooltip.add(InventoryParticles.text("editor.spawn_areas.auto.description").withStyle(ChatFormatting.GRAY));
+				return tooltip;
+			}
 			tooltip.add(Component.literal(spawnArea.asString()));
 			if (choice.sprite().equals(ParticleSpawnAreaId.STANDARD_SPAWN_AREA)) {
 				tooltip.add(InventoryParticles.text("editor.spawn_areas.standard").withStyle(ChatFormatting.GRAY));
 			}
+			return tooltip;
+		}
+		if (EditorSpriteSources.isFamilyTemplates(choice.atlas())) {
+			tooltip.add(Component.literal(choice.sprite().toString()));
+			tooltip.add(InventoryParticles.text("editor.family.templates.description").withStyle(ChatFormatting.GRAY));
 			return tooltip;
 		}
 		tooltip.add(Component.literal(choice.sprite().toString()));
@@ -94,13 +114,20 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 	public record SpriteChoice(Identifier sprite, Identifier atlas) {
 
 		public static int compare(SpriteChoice first, SpriteChoice second) {
-			boolean firstDynamic = first.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
-			boolean secondDynamic = second.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
-			if (firstDynamic != secondDynamic) {
-				return firstDynamic ? -1 : 1;
+			int firstRank = getRank(first.sprite());
+			int secondRank = getRank(second.sprite());
+			if (firstRank != secondRank) {
+				return Integer.compare(firstRank, secondRank);
 			}
 			int result = compareNatural(first.sprite().toString(), second.sprite().toString());
 			return result != 0 ? result : first.atlas().compareTo(second.atlas());
+		}
+
+		private static int getRank(Identifier sprite) {
+			if (sprite.equals(ParticleSpawnAreaId.AUTO_SPAWN_AREA)) {
+				return 0;
+			}
+			return sprite.equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA) ? 1 : 2;
 		}
 
 		@Nullable

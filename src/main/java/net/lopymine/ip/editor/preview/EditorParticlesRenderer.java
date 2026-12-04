@@ -44,6 +44,10 @@ public class EditorParticlesRenderer extends AbstractInventoryElementsRenderer<I
 		this.rebuild();
 	}
 
+	public boolean hasSource(@Nullable ParticleConfig config) {
+		return this.config == config;
+	}
+
 	public void rebuild() {
 		this.getScreenElements().clear();
 		this.getPendingElements().clear();

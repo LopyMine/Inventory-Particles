@@ -1,38 +1,47 @@
 {
-	"keywords": {
-		"whitelist": [
-			"leaves",
-			"leaf",
-		],
-		"blacklist": [
-			"box",
-			"planter",
-			"pot",
-			"urn"
-		]
+	"priority": 1010,
+	"item_filters": {
+		"id_keywords": {
+			"whitelist": [
+				"leaves",
+				"leaf"
+			],
+			"blacklist": [
+				"box",
+				"planter",
+				"pot",
+				"urn"
+			]
+		}
 	},
-	"tags": [],
+
 	"particles": [
 		{
-			"id": "family/leaves/leaves",
-			"textures": [
-				"inventory_particles:leaves/leaves_0.png",
-				"inventory_particles:leaves/leaves_1.png",
-				"inventory_particles:leaves/leaves_2.png"
-			],
-			"texture_generation_mode": {
-				"luminance": true,
-				"saturation": false,
-				"frequency": false
+			"copy_visual_from": "family/leaves/leaves",
+			"textures": {
+				"type": "generate_from_palette",
+				"templates": [
+					"inventory_particles:leaves/leaves_0.png",
+					"inventory_particles:leaves/leaves_1.png",
+					"inventory_particles:leaves/leaves_2.png"
+				],
+				"palette_from": "item",
+				"palette_matching": {
+					"luminance": true,
+					"saturation": false,
+					"frequency": false
+				}
 			},
-			"spawn_count": [0, 5],
-			"spawn_frequency": [10, 40],
-			"speed_coefficient": 0.4,
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+
+			"basic_holder": {
+				"spawn_area": "#auto",
+
+				"spawn_count": [0, 5],
+				"spawn_frequency": [10, 40],
+				"speed_coefficient": 0.4,
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1010
+	]
 }

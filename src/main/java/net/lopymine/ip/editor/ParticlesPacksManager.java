@@ -29,7 +29,7 @@ public class ParticlesPacksManager {
 
 	public static final String FILE_PACK_PREFIX = "file/";
 
-	private static final Identifier DEFAULT_ICON = InventoryParticles.id("minecraft", "textures/misc/unknown_pack.png");
+	public static final Identifier DEFAULT_ICON = InventoryParticles.id("minecraft", "textures/misc/unknown_pack.png");
 	private static final String ICON_FILE_NAME = "pack.png";
 
 	private static final Map<String, PackContent> SCANNED_CONTENTS = new HashMap<>();

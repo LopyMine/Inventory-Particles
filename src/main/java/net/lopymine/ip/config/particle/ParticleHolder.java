@@ -90,7 +90,7 @@ public class ParticleHolder {
 				this.itemOrTag,
 				this.match,
 				new HashSet<>(this.nbtCondition),
-				new ParticleSpawnAreaId(this.spawnArea.getId()),
+				this.spawnArea.copy(),
 				new IntegerRange(this.spawnCount.getMin(), this.spawnCount.getMax()),
 				new IntegerRange(this.spawnFrequency.getMin(), this.spawnFrequency.getMax()),
 				this.color.copy(),

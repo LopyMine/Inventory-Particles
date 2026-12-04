@@ -9,6 +9,8 @@ import org.jetbrains.annotations.*;
 
 public record ParticleSpawnArea(IParticleSpawnPos[] positions) implements IParticleSpawnArea, IResolvedSpawnArea {
 
+	public static final ParticleSpawnArea EMPTY = new ParticleSpawnArea(new IParticleSpawnPos[0]);
+
 	@Nullable
 	public static ParticleSpawnArea readFromTexture(Identifier id) {
 		if (ParticleSpawnAreaId.isVirtual(id)) {

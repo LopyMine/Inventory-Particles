@@ -22,6 +22,10 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 		return new FieldAction("+", "editor.field.action.add", action);
 	}
 
+	public static FieldAction addFallback(Runnable action) {
+		return new FieldAction("+", "editor.field.action.add_fallback", action);
+	}
+
 	public static FieldAction duplicate(Runnable action) {
 		return new FieldAction("⧉", "editor.field.action.duplicate", action);
 	}
@@ -44,6 +48,22 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 
 	public static FieldAction pickSpawnArea(Runnable action) {
 		return new FieldAction("⌕", "editor.field.action.pick_spawn_area", action);
+	}
+
+	public static FieldAction pickParticle(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_particle", action);
+	}
+
+	public static FieldAction pickNamespace(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_namespace", action);
+	}
+
+	public static FieldAction pickKeyword(Runnable action) {
+		return new FieldAction("⌕", "editor.field.action.pick_keyword", action);
+	}
+
+	public static FieldAction togglePartial(Runnable action) {
+		return new FieldAction("≈", "editor.field.action.toggle_partial", action);
 	}
 
 	public static FieldAction pickSamples(Runnable action) {

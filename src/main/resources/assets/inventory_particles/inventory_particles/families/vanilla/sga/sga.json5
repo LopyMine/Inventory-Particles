@@ -1,29 +1,35 @@
 {
-	"keywords": [
-		"bookshelf",
-		"magic",
-		"alchemy",
-		"mana",
-		"rune",
-		"enchanted",
-		"lapis"
-	],
+	"priority": 1700,
+	"item_filters": {
+		"id_keywords": [
+			"bookshelf",
+			"magic",
+			"alchemy",
+			"mana",
+			"rune",
+			"enchanted",
+			"lapis"
+		]
+	},
+
 	"particles": [
 		{
-			"id": "vanilla/sga/sga",
-			"spawn_count": [0, 2],
-			"spawn_frequency": [1, 5],
-			"speed_coefficient": 0.2,
-			"color": {
-				"mode": "gradient",
-				"values": ["#FFFFFFFF", "#FFFFFFFF", "#FFFFFFFF", "#00FFFFFF"],
-				"speed": 32
-			},
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+			"copy_visual_from": "vanilla/sga/sga",
+
+			"basic_holder": {
+				"spawn_area": "standard",
+
+				"spawn_count": [0, 2],
+				"spawn_frequency": [1, 5],
+				"speed_coefficient": 0.2,
+				"color": {
+					"mode": "gradient",
+					"values": ["#FFFFFFFF", "#FFFFFFFF", "#FFFFFFFF", "#00FFFFFF"],
+					"speed": 32
+				},
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1700
+	]
 }

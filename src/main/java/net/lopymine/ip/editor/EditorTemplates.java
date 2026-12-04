@@ -10,12 +10,25 @@ import net.lopymine.ip.element.color.StandardColorProvider;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.element.predicate.nbt.NbtNodeMatch;
 import net.lopymine.ip.element.size.*;
+import net.lopymine.ip.family.*;
 import net.lopymine.mossylib.utils.CodecUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.*;
 
 public class EditorTemplates {
+
+	public static FamilyParticleConfig createTemplateFamily() {
+		int priority = 1000;
+		ArrayList<FamilyParticle> particles = new ArrayList<>();
+		try {
+			FamilyParticleConfig fallback = FamilyParticlesConfigManager.getInstance().getFallbackConfig();
+			particles.addAll(EditorFamiliesIndex.deepCopy(fallback, null).getParticles());
+		} catch (IllegalArgumentException ignored) {
+			particles.add(FamilyParticle.create());
+		}
+		return new FamilyParticleConfig(priority, new ItemFilters(), particles);
+	}
 
 	public static ParticleConfig createTemplateConfig() {
 		return createTemplateConfig(getTemplateItem());

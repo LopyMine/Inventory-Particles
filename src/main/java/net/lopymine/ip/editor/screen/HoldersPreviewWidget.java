@@ -1,13 +1,17 @@
 package net.lopymine.ip.editor.screen;
 
 import java.util.*;
+import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.editor.EditorItems;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
 import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.ip.yacl.screen.*;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,9 +26,15 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 	private ParticleConfig config;
 	@Nullable
 	private PreviewItem hoveredItem;
+	private String query = "";
 
 	public HoldersPreviewWidget(int x, int y, int width, int height) {
 		super(x, y, width, height);
+	}
+
+	public void setQuery(String query) {
+		this.query = query.trim().toLowerCase(Locale.ROOT);
+		this.setConfig(this.config);
 	}
 
 	public void setConfig(@Nullable ParticleConfig config) {
@@ -38,7 +48,12 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 			return;
 		}
 
-		List<ParticleHolder> holders = new ArrayList<>(config.getHolders());
+		List<ParticleHolder> holders = new ArrayList<>();
+		for (ParticleHolder holder : config.getHolders()) {
+			if (this.matches(holder)) {
+				holders.add(holder);
+			}
+		}
 		holders.sort(Comparator.comparing(ParticleHolder::getName));
 
 		int columns = Math.max(1, (this.getWidth() - 8) / CELL_SIZE);
@@ -48,6 +63,17 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 			int y = 4 + i / columns * CELL_SIZE;
 			this.previewItems.add(new PreviewItem(holder, x, y));
 		}
+	}
+
+	private boolean matches(ParticleHolder holder) {
+		if (this.query.isEmpty()) {
+			return true;
+		}
+		String target = holder.getItemOrTag().map((cachedItem) -> cachedItem.getId().toString(), (tag) -> "#" + tag);
+		ItemStack stack = EditorItems.getHolderDisplayStack(holder);
+		return target.toLowerCase(Locale.ROOT).contains(this.query)
+				|| holder.getName().toLowerCase(Locale.ROOT).contains(this.query)
+				|| !stack.isEmpty() && stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(this.query);
 	}
 
 	@Override
@@ -86,6 +112,17 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 
 		this.renderer.render(context);
 		context.disableScissor();
+
+		if (this.previewItems.isEmpty()) {
+			Component hint = InventoryParticles.text(this.config == null ? "editor.selection.select_hint" : "editor.selection.no_items");
+			Font font = Minecraft.getInstance().font;
+			List<FormattedCharSequence> lines = font.split(hint, Math.max(20, this.getWidth() - 16));
+			int lineY = this.getY() + (this.getHeight() - lines.size() * (font.lineHeight + 1)) / 2;
+			for (FormattedCharSequence line : lines) {
+				context.centeredText(font, line, this.getX() + this.getWidth() / 2, lineY, -6250336);
+				lineY += font.lineHeight + 1;
+			}
+		}
 
 		if (this.hoveredItem != null && this.hoveredItem.stack().isEmpty()) {
 			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(this.hoveredItem.holder().getItemOrTag()), mouseX, mouseY);

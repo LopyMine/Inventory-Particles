@@ -8,6 +8,7 @@ import net.lopymine.ip.config.particle.ParticleHolder;
 import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.editor.widget.*;
+import net.lopymine.ip.family.FamilyParticlesManager;
 import net.lopymine.ip.utils.*;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.loader.MossyLoader;
@@ -76,6 +77,10 @@ public class ItemSelectionScreen extends EditorScreen {
 
 	private int source;
 	private boolean showWithParticles = true;
+	private boolean showFamilies;
+	private final Map<Item, Boolean> familyItems = new IdentityHashMap<>();
+	@Nullable
+	private Button familiesButton;
 	private ItemGridWidget gridWidget;
 	private Button confirmButton;
 
@@ -145,7 +150,8 @@ public class ItemSelectionScreen extends EditorScreen {
 		int gridX = (this.width - gridWidth) / 2;
 
 		int buttonWidth = Math.min(BUTTON_WIDTH, gridWidth / 4);
-		int searchWidth = gridWidth - (buttonWidth + BUTTON_OFFSET) * (this.highlightExisting ? 2 : 1);
+		int buttons = 1 + (this.highlightExisting ? 1 : 0) + (this.onlyWithParticles ? 1 : 0);
+		int searchWidth = gridWidth - (buttonWidth + BUTTON_OFFSET) * buttons;
 		int sourceX = gridX + searchWidth + BUTTON_OFFSET;
 
 		this.sourceButton = this.addRenderableWidget(Button.builder(this.getSourceText(), (button) -> this.sourceWidget.toggle())
@@ -158,6 +164,15 @@ public class ItemSelectionScreen extends EditorScreen {
 				this.filterButton.setMessage(this.getFilterText());
 				this.updateItems();
 			}).bounds(sourceX + buttonWidth + BUTTON_OFFSET, 24, buttonWidth, BUTTON_HEIGHT).build());
+		}
+
+		if (this.onlyWithParticles) {
+			this.familiesButton = this.addRenderableWidget(Button.builder(this.getFamiliesText(), (button) -> {
+				this.showFamilies = !this.showFamilies;
+				button.setMessage(this.getFamiliesText());
+				this.updateItems();
+			}).bounds(sourceX + buttonWidth + BUTTON_OFFSET, 24, buttonWidth, BUTTON_HEIGHT).build());
+			this.familiesButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.items.families.tooltip")));
 		}
 
 		this.searchWidget = new EditBox(this.font, gridX, 24, searchWidth, BUTTON_HEIGHT, InventoryParticles.text("editor.search"));
@@ -177,6 +192,7 @@ public class ItemSelectionScreen extends EditorScreen {
 		if (this.isMultiSelection()) {
 			this.gridWidget.setMultiSelection(this.selection);
 		}
+		this.gridWidget.setBackgrounds((stack) -> this.isFamilyOnly(stack.getItem()) ? 0xFFC0A040 : 0);
 		this.addRenderableWidget(this.gridWidget);
 
 		int y = gridBottom + OFFSET;
@@ -385,8 +401,23 @@ public class ItemSelectionScreen extends EditorScreen {
 		if (this.highlightExisting && this.index.hasParticles(item)) {
 			tooltip.add(InventoryParticles.text("editor.items.has_particles").withStyle(ChatFormatting.YELLOW));
 		}
+		if (this.isFamilyOnly(item)) {
+			tooltip.add(InventoryParticles.text("editor.items.family_particles").withStyle(ChatFormatting.GOLD));
+		}
 
 		return tooltip;
+	}
+
+	private Component getFamiliesText() {
+		return InventoryParticles.text(this.showFamilies ? "editor.items.families.on" : "editor.items.families.off");
+	}
+
+	private boolean isFamilyItem(Item item) {
+		return this.familyItems.computeIfAbsent(item, (key) -> FamilyParticlesManager.findFamily(key) != null);
+	}
+
+	private boolean isFamilyOnly(Item item) {
+		return this.showFamilies && !this.index.hasParticles(item) && this.isFamilyItem(item);
 	}
 
 	private Component getFilterText() {
@@ -407,7 +438,8 @@ public class ItemSelectionScreen extends EditorScreen {
 			return;
 		}
 
-		List<ItemStack> entries = this.index.search(this.searchWidget.getValue(), this.onlyWithParticles).stream()
+		List<ItemStack> entries = this.index.search(this.searchWidget.getValue(), this.onlyWithParticles && !this.showFamilies).stream()
+				.filter((item) -> !this.onlyWithParticles || this.index.hasParticles(item) || this.isFamilyOnly(item))
 				.filter(this::matchesSource)
 				.filter((item) -> this.showWithParticles || !this.index.hasParticles(item))
 				.map((item) -> this.resolve(this.getStack(item)))

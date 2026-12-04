@@ -54,6 +54,19 @@ public class ParticlesPackLayout {
 		return "%s/textures/%s/%s".formatted(assetsFolder(namespace), InventoryParticles.MOD_ID, folderName);
 	}
 
+	public static boolean isValidConfigPath(String path) {
+		if (path.isBlank() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
+			return false;
+		}
+		for (char c : path.toCharArray()) {
+			if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '/' || c == '.') {
+				continue;
+			}
+			return false;
+		}
+		return true;
+	}
+
 	public static boolean isConfigFile(String path) {
 		return path.endsWith(".json") || path.endsWith(".json5");
 	}

@@ -2,7 +2,7 @@ package net.lopymine.ip.family.generation.batch;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.*;
-import net.lopymine.ip.family.FamilyParticleData.TextureExtractMode;
+import net.lopymine.ip.config.particle.PaletteTextures.PaletteSource;
 import net.lopymine.ip.utils.iac.*;
 import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
@@ -21,8 +21,8 @@ public class RenderedItemImages {
 	}
 
 	@Nullable
-	public RenderedItemImage get(Item item, TextureExtractMode textureExtractMode) {
-		if (textureExtractMode == TextureExtractMode.FLUID) {
+	public RenderedItemImage get(Item item, PaletteSource paletteSource) {
+		if (paletteSource == PaletteSource.FLUID) {
 			RenderedFluidImage fluid = this.fluids.get(item);
 			if (fluid != null) {
 				return fluid;

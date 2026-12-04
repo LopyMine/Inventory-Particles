@@ -16,6 +16,7 @@ import net.minecraft.resources.Identifier;
 public class ReturnToGameButton extends AbstractWidget {
 
 	private static final Identifier TEXTURE = InventoryParticles.id("textures/gui/editor/return_to_game.png");
+	private static final Identifier HOVERED_TEXTURE = InventoryParticles.id("textures/gui/editor/return_to_game_hovered.png");
 
 	private final Runnable action;
 
@@ -30,7 +31,7 @@ public class ReturnToGameButton extends AbstractWidget {
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		int size = this.getWidth();
-		DrawUtils.drawTexture(context, TEXTURE, this.getX(), this.getY(), 0, this.isHovered() ? size : 0, size, size, size, size * 2);
+		DrawUtils.drawTexture(context, this.isHovered() ? HOVERED_TEXTURE : TEXTURE, this.getX(), this.getY(), 0, 0, size, size, size, size);
 	}
 
 	//? if >=1.21.11 {

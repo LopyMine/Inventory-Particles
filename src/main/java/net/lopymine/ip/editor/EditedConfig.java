@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 @Getter
-public class EditedConfig {
+public class EditedConfig implements EditedSource {
 
 	private final PackEditSession session;
 	private final ParticleConfig config;

@@ -454,16 +454,7 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private boolean isValidPath(String path) {
-		if (path.isBlank() || path.startsWith("/") || path.endsWith("/") || path.contains("//")) {
-			return false;
-		}
-		for (char c : path.toCharArray()) {
-			if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '/' || c == '.') {
-				continue;
-			}
-			return false;
-		}
-		return true;
+		return ParticlesPackLayout.isValidConfigPath(path);
 	}
 
 	private void copyFromAnother() {

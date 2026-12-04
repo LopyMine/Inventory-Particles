@@ -1,34 +1,43 @@
 {
-	"keywords": [
-		"bucket",
-		"boat"
-	],
-	"tags": [
-		"c:buckets",
-		"c:drinks"
-	],
+	"priority": 1800,
+	"item_filters": {
+		"id_keywords": [
+			"bucket",
+			"boat"
+		],
+		"tags": [
+			"c:buckets",
+			"c:drinks"
+		]
+	},
+
 	"particles": [
 		{
-			"id": "family/drip/fluid",
-			"textures": [
-				"inventory_particles:drip/liquid_drip_0.png",
-				"inventory_particles:drip/liquid_drip_1.png",
-				"inventory_particles:drip/liquid_drip_2.png"
-			],
-			"texture_generation_mode": {
-				"luminance": true,
-				"saturation": false,
-				"frequency": false
+			"copy_visual_from": "family/drip/fluid",
+			"textures": {
+				"type": "generate_from_palette",
+				"templates": [
+					"inventory_particles:drip/liquid_drip_0.png",
+					"inventory_particles:drip/liquid_drip_1.png",
+					"inventory_particles:drip/liquid_drip_2.png"
+				],
+				"palette_from": "fluid",
+				"palette_matching": {
+					"luminance": true,
+					"saturation": false,
+					"frequency": false
+				}
 			},
-			"texture_extract_mode": "fluid",
-			"spawn_count": [0, 2],
-			"spawn_frequency": [10, 40],
-			"speed_coefficient": 0.2,
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+
+			"basic_holder": {
+				"spawn_area": "#auto",
+
+				"spawn_count": [0, 2],
+				"spawn_frequency": [10, 40],
+				"speed_coefficient": 0.2,
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1800
+	]
 }

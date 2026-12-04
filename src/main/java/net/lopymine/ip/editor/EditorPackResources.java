@@ -30,7 +30,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 
 	@Nullable
 	private CloseableResourceManager manager;
-	private final Map<Identifier, Identifier> spawnAreaTextures = new HashMap<>();
+	private final Map<Identifier, Identifier> workingTextures = new HashMap<>();
 
 	private boolean ready;
 	private boolean closed;
@@ -58,7 +58,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 		this.manager = manager;
 		Texture2ObjectsManager.setRESOURCE_MANAGER_OVERRIDE(manager);
 		ITextureProvider.clear();
-		this.releaseSpawnAreaTextures();
+		this.releaseWorkingTextures();
 
 		return SpriteLoader.create(this.atlas)
 				//? if >=1.21.9 {
@@ -76,20 +76,20 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 		return this.manager == null || this.closed ? Minecraft.getInstance().getResourceManager() : this.manager;
 	}
 
-	public Identifier getSpawnAreaTexture(Identifier id) {
+	public Identifier getWorkingTexture(Identifier id) {
 		if (this.manager == null || this.closed) {
 			return id;
 		}
-		return this.spawnAreaTextures.computeIfAbsent(id, this::loadSpawnAreaTexture);
+		return this.workingTextures.computeIfAbsent(id, this::loadWorkingTexture);
 	}
 
-	private Identifier loadSpawnAreaTexture(Identifier id) {
+	private Identifier loadWorkingTexture(Identifier id) {
 		Optional<Resource> resource = this.getResourceManager().getResource(id);
 		if (resource.isEmpty()) {
 			return id;
 		}
 
-		Identifier textureId = InventoryParticles.id("editor_spawn_areas/%s/%s".formatted(id.getNamespace(), id.getPath()));
+		Identifier textureId = InventoryParticles.id("editor_textures/%s/%s".formatted(id.getNamespace(), id.getPath()));
 		try (InputStream stream = resource.get().open()) {
 			NativeImage image = NativeImage.read(stream);
 			//? if >=1.21.11 {
@@ -99,18 +99,18 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 			*///?}
 			return textureId;
 		} catch (IOException e) {
-			InventoryParticlesClient.LOGGER.warn("Failed to read spawn area texture \"{}\":", id, e);
+			InventoryParticlesClient.LOGGER.warn("Failed to read working texture \"{}\":", id, e);
 			return id;
 		}
 	}
 
-	private void releaseSpawnAreaTextures() {
-		this.spawnAreaTextures.forEach((id, textureId) -> {
+	private void releaseWorkingTextures() {
+		this.workingTextures.forEach((id, textureId) -> {
 			if (!id.equals(textureId)) {
 				Minecraft.getInstance().getTextureManager().release(textureId);
 			}
 		});
-		this.spawnAreaTextures.clear();
+		this.workingTextures.clear();
 	}
 
 	private CloseableResourceManager createManager() {
@@ -171,7 +171,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 		Texture2ObjectsManager.setRESOURCE_MANAGER_OVERRIDE(null);
 		Minecraft.getInstance().getTextureManager().release(ATLAS_ID);
 		ITextureProvider.clear();
-		this.releaseSpawnAreaTextures();
+		this.releaseWorkingTextures();
 
 		if (this.manager != null) {
 			this.manager.close();

@@ -47,6 +47,11 @@ public class PackEditSession {
 	@Nullable
 	private EditorItemsIndex itemsIndex;
 	private int otherEntriesVersion = -1;
+	@Nullable
+	private List<EditorConfigEntry> familyPackEntries;
+	@Nullable
+	private List<EditorConfigEntry> familyOtherEntries;
+	private int familyOtherEntriesVersion = -1;
 
 	private boolean dirty;
 
@@ -130,6 +135,23 @@ public class PackEditSession {
 	public void invalidateIndexes() {
 		this.packEntries = null;
 		this.itemsIndex = null;
+		this.familyPackEntries = null;
+	}
+
+	public List<EditorConfigEntry> getFamilyPackEntries() {
+		if (this.familyPackEntries == null) {
+			this.familyPackEntries = EditorFamiliesIndex.ofPack(this);
+		}
+		return this.familyPackEntries;
+	}
+
+	public List<EditorConfigEntry> getFamilyOtherEntries() {
+		int version = ParticlesConfigsManager.getVersion();
+		if (this.familyOtherEntries == null || this.familyOtherEntriesVersion != version) {
+			this.familyOtherEntries = EditorFamiliesIndex.ofOthers(this);
+			this.familyOtherEntriesVersion = version;
+		}
+		return this.familyOtherEntries;
 	}
 
 	public List<EditorConfigEntry> getPackEntries() {

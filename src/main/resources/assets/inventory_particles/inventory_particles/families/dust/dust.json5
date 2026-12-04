@@ -1,37 +1,47 @@
 {
-	"keywords": [
-		"powder",
-		"gunpowder",
-		"sugar",
-		"dust",
-		"dye",
-		"ash",
-		"ashen"
-	],
-	"tags": [
-		"c:dusts"
-	],
+	"priority": 1500,
+	"item_filters": {
+		"id_keywords": [
+			"powder",
+			"gunpowder",
+			"sugar",
+			"dust",
+			"dye",
+			"ash",
+			"ashen"
+		],
+		"tags": [
+			"c:dusts"
+		]
+	},
+
 	"particles": [
 		{
-			"id": "family/dust/dust",
-			"textures": [
-				"inventory_particles:dust/dust_0.png",
-				"inventory_particles:dust/dust_1.png",
-				"inventory_particles:dust/dust_2.png"
-			],
-			"texture_generation_mode": {
-				"luminance": true,
-				"saturation": true,
-				"frequency": true
+			"copy_visual_from": "family/dust/dust",
+			"textures": {
+				"type": "generate_from_palette",
+				"templates": [
+					"inventory_particles:dust/dust_0.png",
+					"inventory_particles:dust/dust_1.png",
+					"inventory_particles:dust/dust_2.png"
+				],
+				"palette_from": "item",
+				"palette_matching": {
+					"luminance": true,
+					"saturation": true,
+					"frequency": true
+				}
 			},
-			"spawn_count": [0, 2],
-			"spawn_frequency": [10, 20],
-			"speed_coefficient": 0.25,
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+
+			"basic_holder": {
+				"spawn_area": "#auto",
+
+				"spawn_count": [0, 2],
+				"spawn_frequency": [10, 20],
+				"speed_coefficient": 0.25,
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": false,
-	"priority": 1500
+	]
 }

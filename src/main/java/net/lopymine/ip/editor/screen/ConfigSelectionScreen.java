@@ -1,5 +1,6 @@
 package net.lopymine.ip.editor.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.*;
 import java.util.function.Consumer;
 import net.lopymine.ip.InventoryParticles;
@@ -36,9 +37,11 @@ public class ConfigSelectionScreen extends EditorScreen {
 	private final String itemFilter;
 
 	private boolean searchByItem;
-	private boolean includeOtherPacks;
+	private boolean refreshPending;
+	private boolean includeOtherPacks = true;
 
 	private EditBox searchWidget;
+	private EditBox itemSearchWidget;
 	private ConfigsListWidget listWidget;
 	private HoldersPreviewWidget previewWidget;
 	private Button confirmButton;
@@ -49,7 +52,6 @@ public class ConfigSelectionScreen extends EditorScreen {
 		this.session = session;
 		this.onPick = onPick;
 		this.itemFilter = itemFilter;
-		this.includeOtherPacks = itemFilter != null;
 	}
 
 	@Override
@@ -80,7 +82,18 @@ public class ConfigSelectionScreen extends EditorScreen {
 		this.listWidget = new ConfigsListWidget(this.minecraft, listWidth, contentBottom - listTop, listTop);
 		this.addRenderableWidget(this.listWidget);
 
-		this.previewWidget = new HoldersPreviewWidget(listWidth + OFFSET * 2, contentTop, this.width - listWidth - OFFSET * 3, contentBottom - contentTop);
+		int previewX = listWidth + OFFSET * 2;
+		int previewWidth = this.width - listWidth - OFFSET * 3;
+		String itemQuery = this.itemSearchWidget == null ? "" : this.itemSearchWidget.getValue();
+		this.itemSearchWidget = new EditBox(this.font, previewX, contentTop, previewWidth, BUTTON_HEIGHT, InventoryParticles.text("editor.search"));
+		this.itemSearchWidget.setHint(InventoryParticles.text("editor.search").withStyle(ChatFormatting.WHITE));
+		this.itemSearchWidget.setValue(itemQuery);
+		this.itemSearchWidget.setResponder((query) -> this.previewWidget.setQuery(query));
+		this.addRenderableWidget(this.itemSearchWidget);
+
+		int previewTop = contentTop + BUTTON_HEIGHT + 2;
+		this.previewWidget = new HoldersPreviewWidget(previewX, previewTop, previewWidth, contentBottom - previewTop);
+		this.previewWidget.setQuery(itemQuery);
 		this.addRenderableWidget(this.previewWidget);
 
 		int buttonY = contentBottom + OFFSET;
@@ -153,6 +166,10 @@ public class ConfigSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+		if (this.refreshPending) {
+			this.refreshPending = false;
+			this.updateEntries();
+		}
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
 		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
@@ -255,7 +272,11 @@ public class ConfigSelectionScreen extends EditorScreen {
 			context.text(font, trim(font, Component.literal(this.entry.getShortPath()), textWidth), textX, textY, -1);
 			context.text(font, trim(font, this.getSubtitle(), textWidth), textX, textY + font.lineHeight + textOffset, -6250336);
 
-			if (hovered) {
+			if (this.isDeletable()) {
+				DeleteIcon.render(context, x - 1, y - 1, mouseX, mouseY);
+			}
+
+			if (hovered && !this.isDeleteHovered(mouseX, mouseY)) {
 				CursorTooltipPositioner.render(context, List.of(Component.literal(this.entry.getFullPath())), mouseX, mouseY);
 			}
 		}
@@ -294,6 +315,23 @@ public class ConfigSelectionScreen extends EditorScreen {
 
 		private Component getSubtitle() {
 			return InventoryParticles.text("editor.selection.source.%s".formatted(this.entry.source().getName()), this.entry.itemIds().size());
+		}
+
+		private boolean isDeletable() {
+			return this.entry.source() == EditorConfigEntry.Source.PACK && this.entry.file() != null;
+		}
+
+		private boolean isDeleteHovered(double mouseX, double mouseY) {
+			return this.isDeletable() && DeleteIcon.isHovered(this.getContentX() - 1, this.getContentY() - 1, mouseX, mouseY);
+		}
+
+		@Override
+		protected boolean onEntryClicked(double mouseX, double mouseY, int button) {
+			if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.isDeleteHovered(mouseX, mouseY)) {
+				return false;
+			}
+			EditorDeletion.request(ConfigSelectionScreen.this, ConfigSelectionScreen.this.session, this.entry, "editor.delete.particle", () -> ConfigSelectionScreen.this.refreshPending = true);
+			return true;
 		}
 
 		@Override

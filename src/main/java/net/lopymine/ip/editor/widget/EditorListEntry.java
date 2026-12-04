@@ -7,6 +7,9 @@ import org.jetbrains.annotations.Nullable;
 *///?}
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ObjectSelectionList;
+//? if >=1.21.11 {
+import net.minecraft.client.input.MouseButtonEvent;
+//?}
 
 public abstract class EditorListEntry<E extends ObjectSelectionList.Entry<E>> extends ObjectSelectionList.Entry<E> {
 
@@ -24,6 +27,20 @@ public abstract class EditorListEntry<E extends ObjectSelectionList.Entry<E>> ex
 	*///?}
 
 	protected abstract void renderEntry(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks);
+
+	protected boolean onEntryClicked(double mouseX, double mouseY, int button) {
+		return false;
+	}
+
+	//? if >=1.21.11 {
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		if (this.onEntryClicked(event.x(), event.y(), event.button())) {
+			return true;
+		}
+		return super.mouseClicked(event, doubled);
+	}
+	//?}
 
 	//? if >=26.1 {
 	@Override
@@ -70,6 +87,9 @@ public abstract class EditorListEntry<E extends ObjectSelectionList.Entry<E>> ex
 	/*@Override
 	@SuppressWarnings("unchecked")
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (this.onEntryClicked(mouseX, mouseY, button)) {
+			return true;
+		}
 		if (button != InputConstants.MOUSE_BUTTON_LEFT || this.parentList == null) {
 			return false;
 		}

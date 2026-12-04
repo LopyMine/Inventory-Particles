@@ -1,28 +1,37 @@
 {
+	"priority": 200,
+	"item_filters": {},
+
 	"particles": [
 		{
-			"id": "family/fallback/standard",
-			"textures": [
-				"inventory_particles:fallback/standard_0.png",
-				"inventory_particles:fallback/standard_1.png",
-				"inventory_particles:fallback/standard_2.png",
-				"inventory_particles:fallback/standard_3.png",
-				"inventory_particles:fallback/standard_4.png",
-				"inventory_particles:fallback/standard_5.png"
-			],
-			"texture_generation_mode": {
-				"luminance": true,
-				"saturation": false,
-				"frequency": false
+			"copy_visual_from": "family/fallback/standard",
+			"textures": {
+				"type": "generate_from_palette",
+				"templates": [
+					"inventory_particles:fallback/standard_0.png",
+					"inventory_particles:fallback/standard_1.png",
+					"inventory_particles:fallback/standard_2.png",
+					"inventory_particles:fallback/standard_3.png",
+					"inventory_particles:fallback/standard_4.png",
+					"inventory_particles:fallback/standard_5.png"
+				],
+				"palette_from": "item",
+				"palette_matching": {
+					"luminance": true,
+					"saturation": false,
+					"frequency": false
+				}
 			},
-			"spawn_count": [0, 1],
-			"spawn_frequency": [40, 60],
-			"speed_coefficient": 0.2,
-			"nbt_conditions_match": "any",
-			"nbt_conditions": []
+
+			"basic_holder": {
+				"spawn_area": "#auto",
+
+				"spawn_count": [0, 1],
+				"spawn_frequency": [40, 60],
+				"speed_coefficient": 0.2,
+				"nbt_conditions_match": "any",
+				"nbt_conditions": []
+			}
 		}
-	],
-	"family_groups": [],
-	"compatible": true,
-	"priority": 200
+	]
 }

@@ -55,12 +55,21 @@ public class ParticleConfig {
 		return Either.left(texture);
 	});
 
+	public static final Codec<Textures> TEXTURES_CODEC = Codec.either(ADVANCED_TEXTURES_CODEC.listOf(), RecordCodecBuilder.<Textures>create((instance) -> instance.group(
+			Codec.STRING.optionalFieldOf("type", "static").forGetter((textures) -> textures.palette() == null ? "static" : PaletteTextures.TYPE),
+			ADVANCED_TEXTURES_CODEC.listOf().optionalFieldOf("list", List.of()).forGetter(Textures::list),
+			PaletteTextures.MAP_CODEC.forGetter((textures) -> textures.palette() == null ? PaletteTextures.create() : textures.palette())
+	).apply(instance, (type, list, palette) -> new Textures(new ArrayList<>(list), type.equals(PaletteTextures.TYPE) ? palette : null)))).xmap(
+			(either) -> either.map((list) -> new Textures(new ArrayList<>(list), null), (textures) -> textures),
+			(textures) -> textures.palette() == null ? Either.left(textures.list()) : Either.right(textures)
+	);
+
 	public static final Codec<ParticleConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			option("life_time", 0, Codec.INT, ParticleConfig::getLifeTimeTicks),
 			option("animation_type", TextureAnimationType.RANDOM, TextureAnimationType.CODEC, ParticleConfig::getAnimationType),
 			option("animation_speed", 1.0D, Codec.DOUBLE, ParticleConfig::getAnimationSpeed),
 			option("size", DynamicSizesWithInterpolation.STANDARD, DYNAMIC_PARTICLE_SIZE_CODEC, ParticleConfig::getSize),
-			option("textures", new ArrayList<>(), ADVANCED_TEXTURES_CODEC, ParticleConfig::getTextures),
+			option("textures", new Textures(new ArrayList<>(), null), TEXTURES_CODEC, (config) -> new Textures(config.getTextures(), config.getPalette())),
 			option("holders", new HashSet<>(), ParticleHolder.CODEC, ParticleConfig::getHolders),
 			option("physics", ParticlePhysics.getNewInstance(), ParticlePhysics.CODEC, ParticleConfig::getPhysics),
 			option("copy_visual_from", Identifier.CODEC, (config) -> Optional.ofNullable(config.getCopyVisualFrom()))
@@ -69,7 +78,8 @@ public class ParticleConfig {
 			animationType,
 			animationSpeed,
 			size,
-			textures,
+			textures.list(),
+			textures.palette(),
 			holders,
 			physics,
 			copyVisualFrom.orElse(null)
@@ -77,11 +87,17 @@ public class ParticleConfig {
 
 	public static final List<String> VISUAL_KEYS = List.of("life_time", "animation_type", "animation_speed", "size", "textures", "physics");
 
+	public record Textures(ArrayList<ITexture> list, @Nullable PaletteTextures palette) {
+
+	}
+
 	private int lifeTimeTicks;
 	private TextureAnimationType animationType;
 	private double animationSpeed;
 	private DynamicSizesWithInterpolation size;
 	private ArrayList<ITexture> textures;
+	@Nullable
+	private PaletteTextures palette;
 	private HashSet<ParticleHolder> holders;
 	private ParticlePhysics physics;
 	@Nullable
@@ -98,6 +114,7 @@ public class ParticleConfig {
 				this.animationSpeed,
 				this.size,
 				new ArrayList<>(this.textures),
+				this.palette == null ? null : this.palette.copy(),
 				new HashSet<>(this.holders),
 				this.physics,
 				this.copyVisualFrom
@@ -119,6 +136,7 @@ public class ParticleConfig {
 		}
 		if (!fields.contains("textures")) {
 			this.textures = new ArrayList<>(parent.textures);
+			this.palette = parent.palette == null ? null : parent.palette.copy();
 		}
 		if (!fields.contains("physics")) {
 			this.physics = parent.physics;

@@ -5,6 +5,7 @@ package net.lopymine.ip.editor.screen;
 *///?}
 import java.util.*;
 import java.util.function.*;
+import lombok.Setter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.mossylib.utils.DrawUtils;
@@ -14,11 +15,15 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
+import org.jetbrains.annotations.Nullable;
 
 public class ItemGridWidget extends SelectionGridWidget<ItemStack> {
 
 	private final Set<Item> failedItems = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final Function<ItemStack, List<Component>> tooltips;
+	@Setter
+	@Nullable
+	private ToIntFunction<ItemStack> backgrounds;
 
 	public ItemGridWidget(int x, int y, int width, int height, Predicate<ItemStack> highlighted, Function<ItemStack, List<Component>> tooltips, Consumer<ItemStack> onSelect) {
 		super(x, y, width, height, highlighted, onSelect);
@@ -49,6 +54,11 @@ public class ItemGridWidget extends SelectionGridWidget<ItemStack> {
 		}
 		context.pose().popPose();
 		*///?}
+	}
+
+	@Override
+	protected int getEntryBackground(ItemStack stack) {
+		return this.backgrounds == null ? 0 : this.backgrounds.applyAsInt(stack);
 	}
 
 	@Override
