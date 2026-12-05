@@ -3,18 +3,16 @@ package net.lopymine.ip.editor.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.util.*;
-import java.util.function.Supplier;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
-import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.field.*;
 import net.lopymine.ip.editor.nbt.*;
+import net.lopymine.ip.editor.preview.*;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
 import net.lopymine.ip.element.predicate.nbt.NbtSpawnPredicate;
 import net.lopymine.ip.editor.widget.*;
-import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.utils.ScreenUtils;
@@ -33,11 +31,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class ConfigEditorScreen extends EditorScreen {
 
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int OFFSET = 6;
-	private static final double MIN_TICK_RATE = 0.5D;
-	private static final double MAX_TICK_RATE = 200.0D;
-
 	@Nullable
 	private final Screen parent;
 	private final EditedConfig edited;
@@ -46,15 +39,13 @@ public class ConfigEditorScreen extends EditorScreen {
 	@Nullable
 	private final String focusItemId;
 
-	private final Map<AbstractWidget, Supplier<List<Component>>> tooltips = new LinkedHashMap<>();
-
 	private FieldsPanelWidget panelWidget;
 	private Button pathButton;
 	@Nullable
 	private Button modeButton;
 	private Button copyHoldersButton;
 	private Button tooltipsButton;
-	private EditBox tickRateWidget;
+	private TickRateBox tickRateWidget;
 
 	@Nullable
 	private NbtSpawnPredicate.Evaluation nbtEvaluation;
@@ -78,9 +69,7 @@ public class ConfigEditorScreen extends EditorScreen {
 	@Nullable
 	private ParticleHolder sourceHolder;
 
-	private double itemX = -1;
-	private double itemY = -1;
-	private boolean holdingItem;
+	private final PreviewHandle previewHandle = new PreviewHandle();
 	private double ticksPerSecond = 20.0D;
 
 	public ConfigEditorScreen(@Nullable Screen parent, EditedConfig edited, @Nullable String focusItemId) {
@@ -92,23 +81,29 @@ public class ConfigEditorScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		this.tooltips.clear();
+		this.clearTooltips();
 
-		int panelWidth = Math.max(200, (int) (this.width * 0.55F) - OFFSET * 2);
-		int contentTop = 22 + BUTTON_HEIGHT + 2;
-		int contentBottom = this.height - (BUTTON_HEIGHT + OFFSET) * 2;
+		Columns columns = this.getColumns(0.55F, 200, 2);
+		int panelX = columns.leftX();
+		int panelWidth = columns.leftWidth();
+		int topRow = columns.top();
+		int contentTop = panelTop(topRow);
+		int firstRow = columns.footerTop();
+		int secondRow = nextRow(firstRow);
+		int halfPanel = (panelWidth - EditorStyle.BUTTON_GAP) / 2;
 
 		this.pathButton = this.addRenderableWidget(Button.builder(Component.literal(this.edited.getShortPath()), (button) -> this.rename())
-				.bounds(OFFSET, 22, panelWidth / 2 - 2, BUTTON_HEIGHT)
+				.bounds(panelX, topRow, halfPanel, EditorStyle.BUTTON_HEIGHT)
 				.build());
 		this.withTooltip(this.pathButton, () -> EditorTooltips.of(
 				InventoryParticles.text("editor.config.name.tooltip"),
 				Component.literal(this.edited.getPackRelativePath())
 		));
 
+		this.modeButton = null;
 		if (this.edited.hasParent()) {
 			this.modeButton = this.addRenderableWidget(Button.builder(this.edited.getMode().getTitle(), (button) -> this.cycleMode())
-					.bounds(OFFSET + panelWidth / 2 + 2, 22, panelWidth / 2 - 2, BUTTON_HEIGHT)
+					.bounds(panelX + halfPanel + EditorStyle.BUTTON_GAP, topRow, panelWidth - halfPanel - EditorStyle.BUTTON_GAP, EditorStyle.BUTTON_HEIGHT)
 					.build());
 			this.withTooltip(this.modeButton, () -> EditorTooltips.of(
 					this.edited.getMode().getDescription(),
@@ -120,20 +115,21 @@ public class ConfigEditorScreen extends EditorScreen {
 		}
 
 		FieldsPanelWidget previousPanel = this.panelWidget;
-		this.panelWidget = new FieldsPanelWidget(OFFSET, contentTop, panelWidth, contentBottom - contentTop);
+		this.panelWidget = new FieldsPanelWidget(panelX, contentTop, panelWidth, columns.bottom() - contentTop);
 		if (previousPanel != null) {
 			this.panelWidget.copyStateFrom(previousPanel);
 		}
 		this.addRenderableWidget(this.panelWidget);
 
-		this.previewX = panelWidth + OFFSET * 2;
+		this.previewX = columns.rightX();
 		this.previewY = contentTop;
-		this.previewWidth = this.width - panelWidth - OFFSET * 3;
-		this.previewHeight = contentBottom - contentTop;
+		this.previewWidth = columns.rightWidth();
+		this.previewHeight = columns.bottom() - contentTop;
+		this.previewHandle.setArea(this.previewX, this.previewY, this.previewWidth, this.previewHeight);
 
 		int resetWidth = Math.min(this.previewWidth, 140);
-		Button resetPositionButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.preview.reset_position"), (button) -> this.resetItemPosition())
-				.bounds(this.previewX + this.previewWidth - resetWidth, 22, resetWidth, BUTTON_HEIGHT)
+		Button resetPositionButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.preview.reset_position"), (button) -> this.previewHandle.reset())
+				.bounds(this.previewX + this.previewWidth - resetWidth, topRow, resetWidth, EditorStyle.BUTTON_HEIGHT)
 				.build());
 		this.withTooltip(resetPositionButton, () -> EditorTooltips.ofKeys(
 				"editor.config.preview.reset_position.tooltip",
@@ -142,55 +138,38 @@ public class ConfigEditorScreen extends EditorScreen {
 				"editor.config.preview.middle_click"
 		));
 
-		int buttonWidth = panelWidth / 2 - 2;
-		int firstRow = contentBottom + OFFSET / 2;
-
-		Button copyFromButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.copy_from"), (button) -> this.copyFromAnother())
-				.bounds(OFFSET, firstRow, buttonWidth, BUTTON_HEIGHT)
-				.build());
-		this.withTooltip(copyFromButton, () -> EditorTooltips.ofKeys("editor.config.copy_from.tooltip"));
-
-		this.copyHoldersButton = this.addRenderableWidget(Button.builder(this.getCopyHoldersText(), (button) -> {
-			this.copyWithHolders = !this.copyWithHolders;
-			this.copyHoldersButton.setMessage(this.getCopyHoldersText());
-		}).bounds(OFFSET + buttonWidth + 4, firstRow, buttonWidth, BUTTON_HEIGHT).build());
-		this.withTooltip(this.copyHoldersButton, () -> EditorTooltips.ofKeys(
+		List<Button> copyRow = this.addButtonRow(panelX, firstRow, panelWidth,
+				Button.builder(InventoryParticles.text("editor.config.copy_from"), (button) -> this.copyFromAnother()),
+				Button.builder(this.getCopyHoldersText(), (button) -> {
+					this.copyWithHolders = !this.copyWithHolders;
+					this.copyHoldersButton.setMessage(this.getCopyHoldersText());
+				})
+		);
+		this.withTooltip(copyRow.get(0), () -> EditorTooltips.ofKeys("editor.config.copy_from.tooltip"));
+		this.copyHoldersButton = this.withTooltip(copyRow.get(1), () -> EditorTooltips.ofKeys(
 				"editor.config.copy_with_holders.tooltip",
 				"editor.config.copy_with_holders.off.hint",
 				"editor.config.copy_with_holders.on.hint"
 		));
 
-		int tickRateWidth = 46;
-		this.tickRateWidget = new EditBox(this.font, this.previewX + this.previewWidth - tickRateWidth, firstRow, tickRateWidth, BUTTON_HEIGHT, InventoryParticles.text("editor.config.preview.tick_rate"));
-		this.tickRateWidget.setMaxLength(5);
-		this.tickRateWidget.setValue(String.valueOf((int) this.ticksPerSecond));
-		this.tickRateWidget.setResponder(this::onTickRateChanged);
-		this.addRenderableWidget(this.tickRateWidget);
+		this.tickRateWidget = this.addRenderableWidget(new TickRateBox(this.font, this.previewX + this.previewWidth - TickRateBox.WIDTH, firstRow, this.ticksPerSecond, (ticksPerSecond) -> {
+			this.ticksPerSecond = ticksPerSecond;
+			this.renderer.setTicksPerSecond(ticksPerSecond);
+		}));
 
-		int secondRow = firstRow + BUTTON_HEIGHT + 2;
+		List<Button> panelRow = this.addButtonRow(panelX, secondRow, panelWidth,
+				Button.builder(InventoryParticles.text("editor.config.copy_to_new"), (button) -> this.copyToNew()),
+				Button.builder(EditorTooltips.getToggleText(), (button) -> this.toggleTooltips())
+		);
+		this.withTooltip(panelRow.get(0), () -> EditorTooltips.ofKeys("editor.config.copy_to_new.tooltip"));
+		this.tooltipsButton = panelRow.get(1);
 
-		Button copyToNewButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.copy_to_new"), (button) -> this.copyToNew())
-				.bounds(OFFSET, secondRow, buttonWidth, BUTTON_HEIGHT)
-				.build());
-		this.withTooltip(copyToNewButton, () -> EditorTooltips.ofKeys("editor.config.copy_to_new.tooltip"));
-
-		this.tooltipsButton = this.addRenderableWidget(Button.builder(EditorTooltips.getToggleText(), (button) -> this.toggleTooltips())
-				.bounds(OFFSET + buttonWidth + 4, secondRow, buttonWidth, BUTTON_HEIGHT)
-				.build());
-
-		this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.done"), (button) -> this.done())
-				.bounds(this.previewX, secondRow, this.previewWidth / 2 - 2, BUTTON_HEIGHT)
-				.build());
-
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> this.onClose())
-				.bounds(this.previewX + this.previewWidth / 2 + 2, secondRow, this.previewWidth / 2 - 2, BUTTON_HEIGHT)
-				.build());
+		this.addButtonRow(this.previewX, secondRow, this.previewWidth,
+				Button.builder(InventoryParticles.text("editor.config.done"), (button) -> this.done()),
+				Button.builder(CommonComponents.GUI_CANCEL, (button) -> this.onClose())
+		);
 
 		this.addReturnToGameButton();
-
-		if (!this.isItemInPreview()) {
-			this.resetItemPosition();
-		}
 
 		this.rebuildPanel();
 		if (previousPanel != null) {
@@ -200,42 +179,9 @@ public class ConfigEditorScreen extends EditorScreen {
 		this.focusHolder();
 	}
 
-	private void withTooltip(AbstractWidget widget, Supplier<List<Component>> tooltip) {
-		this.tooltips.put(widget, tooltip);
-	}
-
 	private void toggleTooltips() {
 		EditorTooltips.toggle();
 		this.tooltipsButton.setMessage(EditorTooltips.getToggleText());
-	}
-
-	private void onTickRateChanged(String value) {
-		try {
-			double ticksPerSecond = Double.parseDouble(value.trim());
-			if (ticksPerSecond < MIN_TICK_RATE || ticksPerSecond > MAX_TICK_RATE) {
-				throw new NumberFormatException(value);
-			}
-
-			this.ticksPerSecond = ticksPerSecond;
-			this.renderer.setTicksPerSecond(ticksPerSecond);
-			this.tickRateWidget.setTextColor(FieldRowWidget.TEXT_COLOR);
-		} catch (NumberFormatException e) {
-			this.tickRateWidget.setTextColor(FieldRowWidget.INVALID_TEXT_COLOR);
-		}
-	}
-
-	private void resetItemPosition() {
-		this.itemX = this.previewX + this.previewWidth / 2.0D;
-		this.itemY = this.previewY + this.previewHeight / 2.0D;
-		this.holdingItem = false;
-	}
-
-	private boolean isItemInPreview() {
-		return this.isPreviewHovered((int) this.itemX, (int) this.itemY);
-	}
-
-	private boolean isItemHovered(int mouseX, int mouseY) {
-		return Math.abs(mouseX - this.itemX) <= 8 && Math.abs(mouseY - this.itemY) <= 8;
 	}
 
 	private Component getCopyHoldersText() {
@@ -322,8 +268,8 @@ public class ConfigEditorScreen extends EditorScreen {
 				:
 				InventoryParticles.text("editor.nbt.status.not_matched").withStyle(this.ignoreNbt ? ChatFormatting.GOLD : ChatFormatting.RED);
 
-		int border = 2;
-		int padding = 6;
+		int border = EditorStyle.PANEL_BORDER;
+		int padding = EditorStyle.SCREEN_OFFSET;
 		int lineOffset = 2;
 		int x = this.previewX + padding;
 		int y = this.previewY + padding;
@@ -340,9 +286,9 @@ public class ConfigEditorScreen extends EditorScreen {
 		}
 
 		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.previewHeight - border);
-		context.text(this.font, text, x, y, -1);
+		context.text(this.font, text, x, y, EditorStyle.TEXT_COLOR);
 		if (this.ignoreNbt) {
-			context.text(this.font, InventoryParticles.text("editor.nbt.status.ignored").withStyle(ChatFormatting.GRAY), x, y + this.font.lineHeight + lineOffset, -1);
+			context.text(this.font, InventoryParticles.text("editor.nbt.status.ignored").withStyle(ChatFormatting.GRAY), x, y + this.font.lineHeight + lineOffset, EditorStyle.TEXT_COLOR);
 		}
 		context.disableScissor();
 
@@ -526,17 +472,13 @@ public class ConfigEditorScreen extends EditorScreen {
 			return;
 		}
 
-		int x = (int) this.itemX - 8;
-		int y = (int) this.itemY - 8;
+		int x = (int) this.previewHandle.getX() - 8;
+		int y = (int) this.previewHandle.getY() - 8;
 		EditorItems.renderUnknown(context, x, y);
 
 		if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
 			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(holder.getItemOrTag()), mouseX, mouseY);
 		}
-	}
-
-	private boolean isPreviewHovered(int mouseX, int mouseY) {
-		return mouseX >= this.previewX && mouseX <= this.previewX + this.previewWidth && mouseY >= this.previewY && mouseY <= this.previewY + this.previewHeight;
 	}
 
 	//? if >=1.21.11 {
@@ -558,34 +500,11 @@ public class ConfigEditorScreen extends EditorScreen {
 	*///?}
 
 	private boolean handlePreviewClick(int mouseX, int mouseY, int button) {
-		if (button == InputConstants.MOUSE_BUTTON_LEFT && !this.holdingItem && this.isNbtStatusHovered(mouseX, mouseY)) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && !this.previewHandle.isHolding() && this.isNbtStatusHovered(mouseX, mouseY)) {
 			this.toggleIgnoreNbt();
 			return true;
 		}
-		if (!this.isPreviewHovered(mouseX, mouseY) || !this.holdingItem && !this.isItemHovered(mouseX, mouseY)) {
-			return false;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-			if (this.holdingItem) {
-				this.itemX = mouseX;
-				this.itemY = mouseY;
-			}
-			this.holdingItem = !this.holdingItem;
-			return true;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-			this.renderer.spawn(this.itemX, this.itemY, this.getPreviewStack(), false);
-			return true;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
-			this.renderer.spawn(this.itemX, this.itemY, this.getPreviewStack(), true);
-			return true;
-		}
-
-		return false;
+		return this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> this.renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), this.getPreviewStack(), single));
 	}
 
 	@Override
@@ -597,46 +516,30 @@ public class ConfigEditorScreen extends EditorScreen {
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		this.refreshPreviewHolder();
 
-		if (this.holdingItem) {
-			this.itemX = Mth.clamp(mouseX, this.previewX + 2, this.previewX + this.previewWidth - 2);
-			this.itemY = Mth.clamp(mouseY, this.previewY + 2, this.previewY + this.previewHeight - 2);
-		}
+		this.previewHandle.update(mouseX, mouseY);
 
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
-		context.text(this.font, InventoryParticles.text("editor.config.preview.tick_rate"), this.previewX, this.tickRateWidget.getY() + 6, -1);
+		this.renderTitle(context);
+		this.tickRateWidget.renderLabel(context, this.font, this.previewX);
 
-		context.enableScissor(this.previewX + 2, this.previewY + 2, this.previewX + this.previewWidth - 2, this.previewY + this.previewHeight - 2);
+		int border = EditorStyle.PANEL_BORDER;
+		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.previewHeight - border);
 
 		ItemStack stack = this.getPreviewStack();
 		if (stack.isEmpty()) {
 			this.renderUnknownItem(context, mouseX, mouseY);
 		} else {
-			context.item(stack, (int) this.itemX - 8, (int) this.itemY - 8);
+			context.item(stack, (int) this.previewHandle.getX() - 8, (int) this.previewHandle.getY() - 8);
 		}
 
-		this.renderer.advance(this.itemX, this.itemY, stack);
+		this.renderer.advance(this.previewHandle.getX(), this.previewHandle.getY(), stack);
 		this.renderer.render(context);
 		context.disableScissor();
 
 		this.renderNbtStatus(context, mouseX, mouseY);
 
-		this.extractTooltip(context, mouseX, mouseY);
-	}
-
-	private void extractTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-		if (!EditorTooltips.isEnabled()) {
-			return;
-		}
-
-		for (Map.Entry<AbstractWidget, Supplier<List<Component>>> entry : this.tooltips.entrySet()) {
-			AbstractWidget widget = entry.getKey();
-			if (widget.visible && widget.isMouseOver(mouseX, mouseY)) {
-				CursorTooltipPositioner.render(context, entry.getValue().get(), mouseX, mouseY);
-				return;
-			}
-		}
+		this.renderWidgetTooltips(context, mouseX, mouseY);
 	}
 
 	@Override

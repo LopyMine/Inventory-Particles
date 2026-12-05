@@ -29,6 +29,7 @@
 		"TextureAtlasMixin",
 		//?}
 
+		"yacl.GuiUtilsMixin",
 		"AtlasLoaderMixin",
 		"HandledScreenMixin",
 		"KeyboardHandlerMixin",

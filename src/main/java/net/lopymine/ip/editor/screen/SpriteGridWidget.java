@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorSpriteSources;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.renderer.OptimizedDrawer;
 import net.lopymine.ip.utils.ItemStackUtils;
@@ -33,7 +34,7 @@ public class SpriteGridWidget extends SelectionGridWidget<SpriteGridWidget.Sprit
 		if (EditorSpriteSources.isSpawnArea(choice.atlas())) {
 			boolean dynamic = choice.sprite().equals(ParticleSpawnAreaId.DYNAMIC_SPAWN_AREA);
 			boolean auto = choice.sprite().equals(ParticleSpawnAreaId.AUTO_SPAWN_AREA);
-			int backgroundColor = auto ? 0xFF62B4CE : dynamic ? 0xFFBA62CE : 0xFFC6C6C6;
+			int backgroundColor = auto ? 0xFF62B4CE : dynamic ? EditorStyle.ACCENT_COLOR : 0xFFC6C6C6;
 			context.fill(x, y, x + size, y + size, backgroundColor);
 			if (auto) {
 				context.item(ItemStackUtils.create(Items.OAK_LEAVES), x, y);

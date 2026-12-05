@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.function.Predicate;
 import lombok.Setter;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.nbt.NbtConditionTree.*;
 import net.lopymine.ip.element.predicate.nbt.*;
 import net.minecraft.ChatFormatting;
@@ -35,27 +36,25 @@ public class NbtConditionsListWidget extends LineListWidget<NbtConditionsListWid
 	@Override
 	protected void renderLine(GuiGraphicsExtractor context, Font font, Line line, int x, int y, int width, boolean hovered) {
 		if (this.selection.contains(line.entry())) {
-			int selectionColor = 0x40FFFFFF;
-			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, selectionColor);
+			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, EditorStyle.SELECTION_COLOR);
 			context.fill(x - 2, y - 2, x - 1, y + LINE_HEIGHT - 2, 0xFFFFFFFF);
 		} else if (this.highlighted.test(line)) {
-			int highlightColor = 0x50BA62CE;
-			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, highlightColor);
+			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, EditorStyle.ACCENT_HIGHLIGHT_COLOR);
 		}
 
 		int chipX = x + this.getChipX(line);
 		Component chip = this.getChip(line);
-		context.text(font, chip, chipX, y, -1);
+		context.text(font, chip, chipX, y, EditorStyle.TEXT_COLOR);
 
 		int statusWidth = 10;
 		int textX = chipX + font.width(chip) + 4;
 		int textWidth = x + width - statusWidth - textX;
-		context.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(getText(line), Math.max(0, textWidth))), textX, y, -1);
+		context.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(getText(line), Math.max(0, textWidth))), textX, y, EditorStyle.TEXT_COLOR);
 
 		Boolean result = this.results.get(line.entry());
 		if (result != null) {
 			Component status = Component.literal(result ? "✔" : "✘").withStyle(result ? ChatFormatting.GREEN : ChatFormatting.RED);
-			context.text(font, status, x + width - statusWidth, y, -1);
+			context.text(font, status, x + width - statusWidth, y, EditorStyle.TEXT_COLOR);
 		}
 	}
 

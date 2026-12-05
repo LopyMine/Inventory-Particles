@@ -25,10 +25,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class PackParticlesScreen extends EditorScreen {
 
-	private static final int BUTTON_WIDTH = 220;
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int BUTTON_OFFSET = 4;
-
 	@Nullable
 	private final Screen parent;
 	private final PackEditSession session;
@@ -38,6 +34,7 @@ public class PackParticlesScreen extends EditorScreen {
 	private Component packTitle = Component.empty();
 	private Component packSubtitle = Component.empty();
 	private int headerX;
+	private int headerWidth;
 	private int headerY;
 	private int familiesHintX;
 	private int familiesHintY;
@@ -87,58 +84,53 @@ public class PackParticlesScreen extends EditorScreen {
 	@Override
 	protected void init() {
 		this.clearPanels();
-		int columnGap = BUTTON_OFFSET * 2;
-		int sectionGap = BUTTON_OFFSET * 3;
-		int rowStep = BUTTON_HEIGHT + BUTTON_OFFSET;
+		int buttonWidth = EditorStyle.MENU_BUTTON_WIDTH;
 		int iconSize = 32;
-		int iconGap = 6;
-		int headerGap = 18;
-		int leftX = (this.width - BUTTON_WIDTH * 2 - columnGap) / 2;
-		int rightX = leftX + BUTTON_WIDTH + columnGap;
-		int buttonsHeight = rowStep * 4 + sectionGap + rowStep + sectionGap + BUTTON_HEIGHT;
+		int textOffset = 2;
+		int headerGap = EditorStyle.SCREEN_OFFSET + EditorStyle.SECTION_GAP;
+		int leftX = (this.width - buttonWidth * 2 - EditorStyle.BUTTON_GAP) / 2;
+		int rightX = leftX + buttonWidth + EditorStyle.BUTTON_GAP;
+		int actionsHeight = nextRow(0) * 4 - EditorStyle.ROW_GAP;
+		int buttonsHeight = actionsHeight + (EditorStyle.SECTION_GAP + EditorStyle.BUTTON_HEIGHT) * 2;
 		int top = (this.height - iconSize - headerGap - buttonsHeight) / 2;
 
 		this.packTitle = InventoryParticles.text("editor.pack.title", this.session.getPackName());
 		this.packSubtitle = InventoryParticles.text("editor.selection.entry.configs", this.session.getPackEntries().size(), this.session.getFamilyPackEntries().size());
-		int headerWidth = iconSize + iconGap + Math.max(this.font.width(this.packTitle), this.font.width(this.packSubtitle));
-		this.headerX = (this.width - headerWidth) / 2;
+		this.headerWidth = iconSize + textOffset + Math.max(this.font.width(this.packTitle), this.font.width(this.packSubtitle));
+		this.headerX = (this.width - this.headerWidth) / 2;
 		this.headerY = top;
-		this.addPanel(this.headerX, this.headerY, headerWidth, iconSize);
+		this.addPanel(this.headerX, this.headerY, this.headerWidth, iconSize);
 
-		int y = top + iconSize + headerGap;
-		int buttonsTop = y;
+		int buttonsTop = top + iconSize + headerGap;
+		int y = buttonsTop;
 		y = this.addAction(leftX, y, "editor.pack.create_config", this::createConfig);
 		y = this.addAction(leftX, y, "editor.pack.edit_config", this::editConfig);
 		y = this.addAction(leftX, y, "editor.pack.create_item_particles", this::createItemParticles);
-		y = this.addAction(leftX, y, "editor.pack.edit_item_particles", this::editItemParticles);
+		this.addAction(leftX, y, "editor.pack.edit_item_particles", this::editItemParticles);
 
 		int familyY = buttonsTop;
 		familyY = this.addAction(rightX, familyY, "editor.pack.create_family", this::createFamily);
 		familyY = this.addAction(rightX, familyY, "editor.pack.edit_families", this::editFamilies);
 		this.familiesHintX = rightX;
 		this.familiesHintY = familyY;
-		this.familiesHintHeight = rowStep * 2 - BUTTON_OFFSET;
+		this.familiesHintHeight = buttonsTop + actionsHeight - familyY;
 
-		y += sectionGap - BUTTON_OFFSET;
-		this.saveButton = Button.builder(InventoryParticles.text("editor.pack.save"), (button) -> this.save(false))
-				.bounds(leftX, y, BUTTON_WIDTH, BUTTON_HEIGHT)
-				.build();
-		this.addRenderableWidget(this.saveButton);
-		this.addAction(rightX, y, "editor.pack.save_and_apply", () -> this.save(true));
+		int saveY = buttonsTop + actionsHeight + EditorStyle.SECTION_GAP;
+		this.saveButton = this.addButtonRow(leftX, saveY, buttonWidth * 2 + EditorStyle.BUTTON_GAP,
+				Button.builder(InventoryParticles.text("editor.pack.save"), (button) -> this.save(false)),
+				Button.builder(InventoryParticles.text("editor.pack.save_and_apply"), (button) -> this.save(true))
+		).get(0);
 
-		y += BUTTON_HEIGHT + sectionGap;
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds((this.width - BUTTON_WIDTH) / 2, y, BUTTON_WIDTH, BUTTON_HEIGHT)
-				.build());
+		this.addCenteredButtonRow(saveY + EditorStyle.BUTTON_HEIGHT + EditorStyle.SECTION_GAP, buttonWidth, Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
 
 		this.addReturnToGameButton();
 	}
 
 	private int addAction(int x, int y, String key, Runnable action) {
 		this.addRenderableWidget(Button.builder(InventoryParticles.text(key), (button) -> action.run())
-				.bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT)
+				.bounds(x, y, EditorStyle.MENU_BUTTON_WIDTH, EditorStyle.BUTTON_HEIGHT)
 				.build());
-		return y + BUTTON_HEIGHT + BUTTON_OFFSET;
+		return nextRow(y);
 	}
 
 	private void createConfig() {
@@ -345,25 +337,18 @@ public class PackParticlesScreen extends EditorScreen {
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
 		int iconSize = 32;
-		int iconGap = 6;
-		int textOffset = 2;
 		Identifier icon = this.session.getSource() == null ? ParticlesPacksManager.DEFAULT_ICON : ParticlesPacksManager.getIcon(this.session.getSource());
-		DrawUtils.drawTexture(context, icon, this.headerX, this.headerY, 0, 0, iconSize, iconSize, iconSize, iconSize);
-
-		int textX = this.headerX + iconSize + iconGap;
-		int textY = this.headerY + (iconSize - this.font.lineHeight * 2 - textOffset) / 2;
-		context.text(this.font, this.packTitle, textX, textY, -1);
-		context.text(this.font, this.packSubtitle, textX, textY + this.font.lineHeight + textOffset, -6250336);
+		EditorEntries.render(context, this.font, this.headerX, this.headerY, this.headerWidth, iconSize, iconSize, EditorEntries.texture(icon), this.packTitle, this.packSubtitle, Component.empty(), Component.empty());
 
 		this.renderFamiliesHint(context, mouseX, mouseY);
 	}
 
 	private void renderFamiliesHint(GuiGraphicsExtractor context, int mouseX, int mouseY) {
 		Component hint = InventoryParticles.text("editor.pack.families_hint").withStyle(ChatFormatting.UNDERLINE);
-		List<FormattedCharSequence> lines = this.font.split(hint, BUTTON_WIDTH);
+		List<FormattedCharSequence> lines = this.font.split(hint, EditorStyle.MENU_BUTTON_WIDTH);
 		int lineHeight = this.font.lineHeight + 1;
 		int textHeight = lines.size() * lineHeight;
-		int centerX = this.familiesHintX + BUTTON_WIDTH / 2;
+		int centerX = this.familiesHintX + EditorStyle.MENU_BUTTON_WIDTH / 2;
 		int top = this.familiesHintY + (this.familiesHintHeight - textHeight) / 2;
 
 		int maxWidth = 0;
@@ -374,7 +359,7 @@ public class PackParticlesScreen extends EditorScreen {
 
 		int lineY = top;
 		for (FormattedCharSequence line : lines) {
-			context.centeredText(this.font, line, centerX, lineY, hovered ? -1 : -6250336);
+			context.centeredText(this.font, line, centerX, lineY, hovered ? EditorStyle.TEXT_COLOR : EditorStyle.SECONDARY_TEXT_COLOR);
 			lineY += lineHeight;
 		}
 

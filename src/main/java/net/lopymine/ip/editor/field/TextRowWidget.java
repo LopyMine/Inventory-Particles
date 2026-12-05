@@ -1,11 +1,11 @@
 package net.lopymine.ip.editor.field;
 
 import java.util.function.Consumer;
+import net.lopymine.ip.editor.EditorStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
-
 public class TextRowWidget extends FieldRowWidget {
 
 	static final int BOX_HEIGHT = 16;
@@ -30,7 +30,7 @@ public class TextRowWidget extends FieldRowWidget {
 	static EditBox createBox(Component label, String value, Consumer<String> responder) {
 		EditBox box = new EditBox(Minecraft.getInstance().font, 0, 0, 100, BOX_HEIGHT, label);
 		box.setMaxLength(512);
-		box.setTextColor(TEXT_COLOR);
+		box.setTextColor(EditorStyle.INPUT_TEXT_COLOR);
 		box.setValue(value);
 		box.setResponder(responder);
 		return box;
@@ -69,11 +69,11 @@ public class TextRowWidget extends FieldRowWidget {
 
 		Object value = FieldValues.fromText(this.access.type(), text, this.access.get());
 		if (value == null) {
-			this.editBox.setTextColor(INVALID_TEXT_COLOR);
+			this.editBox.setTextColor(EditorStyle.INVALID_TEXT_COLOR);
 			return;
 		}
 
-		this.editBox.setTextColor(TEXT_COLOR);
+		this.editBox.setTextColor(EditorStyle.INPUT_TEXT_COLOR);
 		this.access.set(value);
 		this.onChange.run();
 	}

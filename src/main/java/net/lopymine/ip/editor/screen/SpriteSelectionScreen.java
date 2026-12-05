@@ -4,12 +4,12 @@ import java.util.*;
 import java.util.function.Consumer;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorSpriteSources.*;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
 import net.lopymine.ip.editor.widget.*;
 import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.utils.ScreenUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 //? if >=1.21.11 {
@@ -75,30 +75,23 @@ public class SpriteSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int maxButtonWidth = 150;
-		int buttonHeight = 20;
-		int offset = 6;
-		int buttonOffset = 4;
+		int top = EditorStyle.CONTENT_TOP;
+		int gridTop = panelTop(top);
+		int footerTop = this.getFooterTop(1);
+		int gridBottom = footerTop - EditorStyle.SCREEN_OFFSET;
 
-		int gridTop = 24 + buttonHeight + offset;
-		int gridBottom = this.height - buttonHeight - offset * 2;
-
-		int gridWidth = SelectionGridWidget.widthFor(SelectionGridWidget.fitColumns(this.width - offset * 2));
+		int gridWidth = SelectionGridWidget.widthFor(SelectionGridWidget.fitColumns(this.width - EditorStyle.SCREEN_OFFSET * 2));
 		int gridHeight = SelectionGridWidget.heightFor(SelectionGridWidget.fitRows(gridBottom - gridTop));
 		int gridX = (this.width - gridWidth) / 2;
 
-		int buttonWidth = Math.min(maxButtonWidth, gridWidth / 3);
-		int searchWidth = gridWidth - buttonWidth - buttonOffset;
-		int sourceX = gridX + searchWidth + buttonOffset;
+		int buttonWidth = Math.min(EditorStyle.FOOTER_BUTTON_WIDTH, gridWidth / 3);
+		int searchWidth = gridWidth - buttonWidth - EditorStyle.BUTTON_GAP;
+		int sourceX = gridX + searchWidth + EditorStyle.BUTTON_GAP;
 
 		this.sourceButton = this.addRenderableWidget(Button.builder(this.getSourceText(), (button) -> this.sourceWidget.toggle())
-				.bounds(sourceX, 24, buttonWidth, buttonHeight)
+				.bounds(sourceX, top, buttonWidth, EditorStyle.BUTTON_HEIGHT)
 				.build());
-
-		this.searchWidget = new EditBox(this.font, gridX, 24, searchWidth, buttonHeight, InventoryParticles.text("editor.search"));
-		this.searchWidget.setHint(InventoryParticles.text("editor.search").withStyle(ChatFormatting.WHITE));
-		this.searchWidget.setResponder((value) -> this.updateSprites());
-		this.addRenderableWidget(this.searchWidget);
+		this.searchWidget = this.addSearchWidget(gridX, top, searchWidth, this.searchWidget, (value) -> this.updateSprites());
 
 		this.gridWidget = new SpriteGridWidget(
 				gridX,
@@ -114,40 +107,25 @@ public class SpriteSelectionScreen extends EditorScreen {
 		}
 		this.addRenderableWidget(this.gridWidget);
 
-		int y = gridBottom + offset;
-		int buttons = this.workspace == null ? 2 : 4;
-		int bottomWidth = Math.min(maxButtonWidth, (gridWidth - buttonOffset * (buttons - 1)) / buttons);
-		int bottomX = (this.width - bottomWidth * buttons - buttonOffset * (buttons - 1)) / 2;
-		int bottomStep = bottomWidth + buttonOffset;
-
-		this.reloadButton = null;
-		if (this.workspace != null) {
-			Workspace current = this.workspace;
-			Button folderButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.sprites.open_folder"), (button) -> current.openFolder().run())
-					.bounds(bottomX, y, bottomWidth, buttonHeight)
-					.build());
-			folderButton.setTooltip(Tooltip.create(current.description()));
-			bottomX += bottomStep;
-
-			this.reloadButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.sprites.reload"), (button) -> this.reloadSources())
-					.bounds(bottomX, y, bottomWidth, buttonHeight)
-					.build());
-			this.reloadButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.sprites.reload.tooltip")));
-			this.reloadButton.active = !this.reloading;
-			bottomX += bottomStep;
+		List<Button.Builder> buttons = new ArrayList<>();
+		Workspace current = this.workspace;
+		if (current != null) {
+			buttons.add(Button.builder(InventoryParticles.text("editor.sprites.open_folder"), (button) -> current.openFolder().run()).tooltip(Tooltip.create(current.description())));
+			buttons.add(Button.builder(InventoryParticles.text("editor.sprites.reload"), (button) -> this.reloadSources()).tooltip(Tooltip.create(InventoryParticles.text("editor.sprites.reload.tooltip"))));
 		}
+		buttons.add(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm()));
+		buttons.add(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
+		int footerButtonWidth = Math.min(EditorStyle.FOOTER_BUTTON_WIDTH, (gridWidth - EditorStyle.BUTTON_GAP * (buttons.size() - 1)) / buttons.size());
+		List<Button> footer = this.addCenteredButtonRow(footerTop, footerButtonWidth, buttons.toArray(Button.Builder[]::new));
+		this.reloadButton = current == null ? null : footer.get(1);
+		if (this.reloadButton != null) {
+			this.reloadButton.active = !this.reloading;
+		}
+		this.confirmButton = footer.get(footer.size() - 2);
 
-		this.confirmButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm())
-				.bounds(bottomX, y, bottomWidth, buttonHeight)
-				.build());
-
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds(bottomX + bottomStep, y, bottomWidth, buttonHeight)
-				.build());
-
-		int dropdownY = 24 + buttonHeight;
+		int dropdownY = top + EditorStyle.BUTTON_HEIGHT;
 		this.sourceWidget = new DropdownWidget(sourceX, dropdownY, buttonWidth, 0, this::selectSource);
-		this.sourceWidget.setOptions(this.sources.stream().map(Source::label).toList(), this.source, this.height - dropdownY - offset);
+		this.sourceWidget.setOptions(this.sources.stream().map(Source::label).toList(), this.source, this.height - dropdownY - EditorStyle.SCREEN_OFFSET);
 		this.gridWidget.setOverlay(this.sourceWidget);
 
 		this.updateSprites();
@@ -315,7 +293,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 		boolean blocked = this.sourceWidget.visible && this.sourceWidget.isMouseOver(mouseX, mouseY);
 
 		this.renderScreen(context, blocked ? -1 : mouseX, blocked ? -1 : mouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderTitle(context);
 
 		WidgetUtils.pushAbove(context);
 		WidgetUtils.render(this.sourceWidget, context, mouseX, mouseY, deltaTicks);

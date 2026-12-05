@@ -15,6 +15,7 @@ import net.lopymine.ip.family.*;
 import net.lopymine.ip.family.generation.*;
 import net.lopymine.ip.utils.*;
 import net.lopymine.ip.utils.NativeImageUtils.*;
+import net.lopymine.ip.utils.iac.RenderedItemImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,6 +37,8 @@ public class FamilyPreview {
 	private State state = State.EMPTY;
 	@Nullable
 	private Identifier itemTexture;
+	@Nullable
+	private RenderedItemImage renderedItem;
 	private int imageSize;
 	private boolean recolorDisabled;
 	private boolean usesAutoArea;
@@ -80,12 +83,12 @@ public class FamilyPreview {
 		PaletteTextures palette = config.getPalette();
 		BucketItem bucket = palette == null || !palette.canGenerate() ? null : ItemRenderingManager.resolveBucket(item, palette.getPaletteFrom());
 		if (bucket != null) {
-			ItemRendering.renderFluidsIntoImages(List.of(bucket), (images) -> Minecraft.getInstance().execute(() -> this.onRendered(requestGeneration, item, particle, config, images == null || images.isEmpty() ? null : images.get(0).getImage())));
+			ItemRendering.renderFluidsIntoImages(List.of(bucket), (images) -> Minecraft.getInstance().execute(() -> this.onRendered(requestGeneration, item, particle, config, images == null || images.isEmpty() ? null : images.get(0))));
 			return;
 		}
 
 		int cellSize = 32;
-		ItemRendering.renderItemsIntoAtlas(List.of(ItemStackUtils.create(item)), 1, 1, cellSize, (atlas) -> Minecraft.getInstance().execute(() -> this.onRendered(requestGeneration, item, particle, config, atlas)));
+		ItemRendering.renderItemsIntoAtlas(List.of(ItemStackUtils.create(item)), 1, 1, cellSize, (atlas) -> Minecraft.getInstance().execute(() -> this.onRendered(requestGeneration, item, particle, config, atlas == null ? null : new RenderedItemImage(atlas))));
 	}
 
 	@Nullable
@@ -97,17 +100,20 @@ public class FamilyPreview {
 		return particle.resolve(parent);
 	}
 
-	private void onRendered(int requestGeneration, Item item, FamilyParticle particle, ParticleConfig config, @Nullable NativeImage image) {
+	private void onRendered(int requestGeneration, Item item, FamilyParticle particle, ParticleConfig config, @Nullable RenderedItemImage rendered) {
 		if (requestGeneration != this.generation) {
-			if (image != null) {
-				image.close();
+			if (rendered != null) {
+				rendered.getImage().close();
 			}
 			return;
 		}
-		if (image == null) {
+		if (rendered == null) {
 			this.state = State.FAILED;
 			return;
 		}
+
+		NativeImage image = rendered.getImage();
+		this.renderedItem = rendered;
 
 		this.imageSize = image.getWidth();
 		PaletteTextures palette = config.getPalette();
@@ -130,7 +136,7 @@ public class FamilyPreview {
 				Identifier id = this.register("template_%s".formatted(i), result.image());
 				this.templates.add(new TemplatePair(template, id, width, height));
 				colors.add(result.averageColor());
-				generated.add(new EditorImageTexture(id, width, height));
+				generated.add(new EditorImageTexture(id, width, height, rendered::getColor));
 			}
 		} else {
 			if (palette != null) {
@@ -202,6 +208,7 @@ public class FamilyPreview {
 		this.registered.clear();
 		this.templates.clear();
 		this.itemTexture = null;
+		this.renderedItem = null;
 		this.mask = null;
 		this.particleConfig = null;
 		this.holder = null;
@@ -209,6 +216,10 @@ public class FamilyPreview {
 		this.recolorDisabled = false;
 		this.usesAutoArea = false;
 		this.state = state;
+	}
+
+	public int getItemColor() {
+		return this.renderedItem == null ? -1 : this.renderedItem.getColor(-1);
 	}
 
 	public void close() {

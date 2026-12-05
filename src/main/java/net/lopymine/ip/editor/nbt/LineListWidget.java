@@ -2,6 +2,7 @@ package net.lopymine.ip.editor.nbt;
 
 import java.util.*;
 import lombok.Getter;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.minecraft.client.Minecraft;
@@ -11,7 +12,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class LineListWidget<T> extends EditorScrollArea {
@@ -34,6 +34,10 @@ public abstract class LineListWidget<T> extends EditorScrollArea {
 	protected abstract List<Component> getLineTooltip(T line, double localX);
 
 	protected abstract boolean onLineClicked(T line, double localX, int button);
+
+	protected boolean isHoverHighlighted() {
+		return true;
+	}
 
 	@Nullable
 	protected Component getEmptyText() {
@@ -89,8 +93,8 @@ public abstract class LineListWidget<T> extends EditorScrollArea {
 		for (int i = first; i < Math.min(this.lines.size(), first + visible); i++) {
 			int y = top + i * LINE_HEIGHT - scroll;
 			boolean hovered = i == hoveredIndex;
-			if (hovered) {
-				context.fill(left - 2, y - 1, left + width + 2, y + LINE_HEIGHT - 1, 0x20FFFFFF);
+			if (hovered && this.isHoverHighlighted()) {
+				context.fill(left - 2, y - 1, left + width + 2, y + LINE_HEIGHT - 1, EditorStyle.ROW_HOVER_COLOR);
 			}
 			this.renderLine(context, font, this.lines.get(i), left, y + 1, width, hovered);
 		}
@@ -100,12 +104,7 @@ public abstract class LineListWidget<T> extends EditorScrollArea {
 
 		Component empty = this.getEmptyText();
 		if (this.lines.isEmpty() && empty != null) {
-			int centerX = this.getX() + this.getWidth() / 2;
-			int lineY = this.getY() + this.getHeight() / 2 - font.lineHeight / 2;
-			for (FormattedCharSequence line : font.split(empty, this.getWidth() - PADDING * 4)) {
-				context.centeredText(font, line, centerX, lineY, -6250336);
-				lineY += font.lineHeight + 1;
-			}
+			EditorStyle.drawCenteredLines(context, font, empty, this.getX() + this.getWidth() / 2, this.getY() + this.getHeight() / 2, this.getWidth() - PADDING * 4, EditorStyle.SECONDARY_TEXT_COLOR);
 			return;
 		}
 

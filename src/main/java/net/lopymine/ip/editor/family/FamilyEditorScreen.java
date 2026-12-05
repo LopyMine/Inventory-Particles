@@ -1,9 +1,7 @@
 package net.lopymine.ip.editor.family;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.util.*;
-import java.util.function.Supplier;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.config.particle.ParticleHolder;
@@ -12,13 +10,13 @@ import net.lopymine.ip.editor.family.FamilyCoverage.*;
 import net.lopymine.ip.editor.family.FamilyPreview.*;
 import net.lopymine.ip.editor.field.*;
 import net.lopymine.ip.editor.nbt.EditorSamples;
+import net.lopymine.ip.editor.preview.*;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
 import net.lopymine.ip.editor.screen.*;
 import net.lopymine.ip.editor.widget.EditorScreen;
 import net.lopymine.ip.family.*;
 import net.lopymine.ip.family.generation.TextureGenerationManager;
 import net.lopymine.ip.utils.*;
-import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.utils.*;
 import net.minecraft.ChatFormatting;
@@ -41,7 +39,6 @@ public class FamilyEditorScreen extends EditorScreen {
 	private final EditedFamily edited;
 	private final FamilyPreview preview;
 	private final EditorParticlesRenderer renderer = new EditorParticlesRenderer();
-	private final Map<AbstractWidget, Supplier<List<Component>>> tooltips = new LinkedHashMap<>();
 
 	private Tab tab = Tab.COVERAGE;
 	private CoverageFilter filter = CoverageFilter.ALL;
@@ -70,7 +67,7 @@ public class FamilyEditorScreen extends EditorScreen {
 	@Nullable
 	private TemplatesPreviewWidget templatesWidget;
 	@Nullable
-	private EditBox tickRateWidget;
+	private TickRateBox tickRateWidget;
 	private int templatesGeneration = -1;
 	@Nullable
 	private State templatesState;
@@ -86,9 +83,7 @@ public class FamilyEditorScreen extends EditorScreen {
 	private int templatesX;
 	private int templatesWidth;
 
-	private double itemX = -1;
-	private double itemY = -1;
-	private boolean holdingItem;
+	private final PreviewHandle previewHandle = new PreviewHandle();
 	private double ticksPerSecond = 20.0D;
 
 	public FamilyEditorScreen(@Nullable Screen parent, EditedFamily edited) {
@@ -100,21 +95,22 @@ public class FamilyEditorScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		this.tooltips.clear();
+		this.clearTooltips();
 
-		int buttonHeight = 20;
-		int offset = 6;
-		int gap = 4;
-		int topRow = 22;
-
-		int panelWidth = Math.max(200, (int) (this.width * 0.55F) - offset * 2);
-		int contentTop = topRow + buttonHeight + 2;
-		int contentBottom = this.height - (buttonHeight + offset) * 2;
-		int firstRow = contentBottom + offset / 2;
-		int secondRow = firstRow + buttonHeight + 2;
+		Columns columns = this.getColumns(0.55F, 200, 2);
+		int panelX = columns.leftX();
+		int panelWidth = columns.leftWidth();
+		int rightX = columns.rightX();
+		int rightWidth = columns.rightWidth();
+		int topRow = columns.top();
+		int contentTop = nextRow(topRow);
+		int bodyTop = panelTop(contentTop);
+		int contentBottom = columns.bottom();
+		int firstRow = columns.footerTop();
+		int secondRow = nextRow(firstRow);
 
 		this.pathButton = this.addRenderableWidget(Button.builder(Component.literal(this.edited.getShortPath()), (button) -> this.rename())
-				.bounds(offset, topRow, panelWidth, buttonHeight)
+				.bounds(panelX, topRow, panelWidth, EditorStyle.BUTTON_HEIGHT)
 				.build());
 		this.withTooltip(this.pathButton, () -> EditorTooltips.of(
 				InventoryParticles.text(this.edited.isOverride() ? "editor.family.name.override.tooltip" : "editor.family.name.tooltip"),
@@ -122,30 +118,21 @@ public class FamilyEditorScreen extends EditorScreen {
 		));
 
 		FieldsPanelWidget previousPanel = this.panelWidget;
-		this.panelWidget = new FieldsPanelWidget(offset, contentTop, panelWidth, contentBottom - contentTop);
+		int fieldsTop = panelTop(topRow);
+		this.panelWidget = new FieldsPanelWidget(panelX, fieldsTop, panelWidth, contentBottom - fieldsTop);
 		if (previousPanel != null) {
 			this.panelWidget.copyStateFrom(previousPanel);
 		}
 		this.addRenderableWidget(this.panelWidget);
 
-		int rightX = panelWidth + offset * 2;
-		int rightWidth = this.width - rightX - offset;
-		int halfRight = (rightWidth - gap) / 2;
+		List<Button> tabs = this.addButtonRow(rightX, topRow, rightWidth,
+				Button.builder(InventoryParticles.text("editor.family.tab.coverage"), (button) -> this.setTab(Tab.COVERAGE)),
+				Button.builder(InventoryParticles.text("editor.family.tab.preview"), (button) -> this.setTab(Tab.PREVIEW))
+		);
+		this.withTooltip(tabs.get(0), () -> EditorTooltips.ofKeys("editor.family.tab.coverage.tooltip")).active = this.tab != Tab.COVERAGE;
+		this.withTooltip(tabs.get(1), () -> EditorTooltips.ofKeys("editor.family.tab.preview.tooltip")).active = this.tab != Tab.PREVIEW;
 
-		Button coverageTab = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family.tab.coverage"), (button) -> this.setTab(Tab.COVERAGE))
-				.bounds(rightX, topRow, halfRight, buttonHeight)
-				.build());
-		coverageTab.active = this.tab != Tab.COVERAGE;
-		this.withTooltip(coverageTab, () -> EditorTooltips.ofKeys("editor.family.tab.coverage.tooltip"));
-
-		Button previewTab = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family.tab.preview"), (button) -> this.setTab(Tab.PREVIEW))
-				.bounds(rightX + halfRight + gap, topRow, rightWidth - halfRight - gap, buttonHeight)
-				.build());
-		previewTab.active = this.tab != Tab.PREVIEW;
-		this.withTooltip(previewTab, () -> EditorTooltips.ofKeys("editor.family.tab.preview.tooltip"));
-
-		int bodyTop = contentTop + buttonHeight + 2;
-		String query = this.coverageSearchWidget == null ? "" : this.coverageSearchWidget.getValue();
+		EditBox previousSearch = this.coverageSearchWidget;
 		this.coverageSearchWidget = null;
 		this.gridWidget = null;
 		this.particleButton = null;
@@ -153,17 +140,13 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.tickRateWidget = null;
 
 		if (this.tab == Tab.COVERAGE) {
-			EditBox search = new EditBox(this.font, rightX, contentTop, halfRight, buttonHeight, InventoryParticles.text("editor.search"));
-			search.setHint(InventoryParticles.text("editor.search").withStyle(ChatFormatting.WHITE));
-			search.setValue(query);
-			search.setResponder((ignored) -> this.applyResults());
-			this.coverageSearchWidget = this.addRenderableWidget(search);
-
+			int halfRight = (rightWidth - EditorStyle.BUTTON_GAP) / 2;
+			this.coverageSearchWidget = this.addSearchWidget(rightX, contentTop, halfRight, previousSearch, (ignored) -> this.applyResults());
 			Button filterButton = this.addRenderableWidget(Button.builder(FamilyTexts.filter(this.filter), (button) -> {
 				this.filter = this.filter.next(InputUtils.hasShiftDown() ? -1 : 1);
 				button.setMessage(FamilyTexts.filter(this.filter));
 				this.applyResults();
-			}).bounds(rightX + halfRight + gap, contentTop, rightWidth - halfRight - gap, buttonHeight).build());
+			}).bounds(rightX + halfRight + EditorStyle.BUTTON_GAP, contentTop, rightWidth - halfRight - EditorStyle.BUTTON_GAP, EditorStyle.BUTTON_HEIGHT).build());
 			this.withTooltip(filterButton, () -> EditorTooltips.ofKeys("editor.family.filter.tooltip"));
 
 			this.gridWidget = this.addRenderableWidget(new CoverageGridWidget(rightX, bodyTop, rightWidth, contentBottom - bodyTop, InventoryParticles.text("editor.family.coverage.preview"), (stack) -> {
@@ -174,15 +157,12 @@ public class FamilyEditorScreen extends EditorScreen {
 			}));
 			this.applyResults();
 		} else {
-			Button itemButton = this.addRenderableWidget(Button.builder(this.getItemText(), (button) -> this.pickPreviewItem())
-					.bounds(rightX, contentTop, halfRight, buttonHeight)
-					.build());
-			this.withTooltip(itemButton, () -> EditorTooltips.ofKeys("editor.family.preview.item.tooltip"));
-
-			this.particleButton = this.addRenderableWidget(Button.builder(this.getParticleText(), (button) -> this.cycleParticle(InputUtils.hasShiftDown() ? -1 : 1))
-					.bounds(rightX + halfRight + gap, contentTop, rightWidth - halfRight - gap, buttonHeight)
-					.build());
-			this.withTooltip(this.particleButton, () -> EditorTooltips.ofKeys("editor.family.preview.particle.tooltip"));
+			List<Button> previewRow = this.addButtonRow(rightX, contentTop, rightWidth,
+					Button.builder(this.getItemText(), (button) -> this.pickPreviewItem()),
+					Button.builder(this.getParticleText(), (button) -> this.cycleParticle(InputUtils.hasShiftDown() ? -1 : 1))
+			);
+			this.withTooltip(previewRow.get(0), () -> EditorTooltips.ofKeys("editor.family.preview.item.tooltip"));
+			this.particleButton = this.withTooltip(previewRow.get(1), () -> EditorTooltips.ofKeys("editor.family.preview.particle.tooltip"));
 
 			this.previewX = rightX;
 			this.previewY = bodyTop;
@@ -190,52 +170,44 @@ public class FamilyEditorScreen extends EditorScreen {
 			this.previewHeight = contentBottom - bodyTop;
 			this.previewDirty = true;
 
-			int segmentGap = 4;
-			int labelHeight = 18;
+			int segmentGap = EditorStyle.BUTTON_GAP;
 			this.liveHeight = this.previewHeight / 2;
 			this.bottomY = this.previewY + this.liveHeight + segmentGap;
 			this.bottomHeight = this.previewHeight - this.liveHeight - segmentGap;
 			this.areaWidth = (this.previewWidth - segmentGap) / 2;
 			this.templatesX = this.previewX + this.areaWidth + segmentGap;
 			this.templatesWidth = this.previewWidth - this.areaWidth - segmentGap;
+			this.previewHandle.setArea(this.previewX, this.previewY, this.previewWidth, this.liveHeight);
 
+			int border = EditorStyle.PANEL_BORDER;
+			int segmentTop = this.getSegmentContentTop();
 			EditorPackResources resources = this.edited.getSession().getResources();
-			this.templatesWidget = this.addRenderableWidget(new TemplatesPreviewWidget(this.templatesX + 2, this.bottomY + labelHeight, this.templatesWidth - 4, this.bottomHeight - labelHeight - 2, (template) -> {
+			this.templatesWidget = this.addRenderableWidget(new TemplatesPreviewWidget(this.templatesX + border, segmentTop, this.templatesWidth - border * 2, this.bottomY + this.bottomHeight - border - segmentTop, (template) -> {
 				Identifier texture = template.withPrefix(TextureGenerationManager.FAMILY_TEXTURES_PREFIX);
 				return resources == null ? texture : resources.getWorkingTexture(texture);
 			}));
 			this.templatesGeneration = -1;
 			this.templatesState = null;
 
-			int tickRateWidth = 46;
-			this.tickRateWidget = new EditBox(this.font, rightX + rightWidth - tickRateWidth, firstRow, tickRateWidth, buttonHeight, InventoryParticles.text("editor.config.preview.tick_rate"));
-			this.tickRateWidget.setMaxLength(5);
-			this.tickRateWidget.setValue(String.valueOf((int) this.ticksPerSecond));
-			this.tickRateWidget.setResponder(this::onTickRateChanged);
-			this.addRenderableWidget(this.tickRateWidget);
-			this.renderer.setTicksPerSecond(this.ticksPerSecond);
-
-			if (!this.isLiveHovered((int) this.itemX, (int) this.itemY)) {
-				this.resetItemPosition();
-			}
+			this.tickRateWidget = this.addRenderableWidget(new TickRateBox(this.font, rightX + rightWidth - TickRateBox.WIDTH, firstRow, this.ticksPerSecond, (ticksPerSecond) -> {
+				this.ticksPerSecond = ticksPerSecond;
+				this.renderer.setTicksPerSecond(ticksPerSecond);
+			}));
 		}
 
-		Button explainButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family.explain"), (button) -> this.openExplain())
-				.bounds(offset, firstRow, panelWidth, buttonHeight)
-				.build());
-		this.withTooltip(explainButton, () -> EditorTooltips.ofKeys("editor.family.explain.tooltip"));
+		this.withTooltip(this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family.explain"), (button) -> this.openExplain())
+				.bounds(panelX, firstRow, panelWidth, EditorStyle.BUTTON_HEIGHT)
+				.build()), () -> EditorTooltips.ofKeys("editor.family.explain.tooltip"));
 
 		this.tooltipsButton = this.addRenderableWidget(Button.builder(EditorTooltips.getToggleText(), (button) -> {
 			EditorTooltips.toggle();
 			this.tooltipsButton.setMessage(EditorTooltips.getToggleText());
-		}).bounds(offset, secondRow, panelWidth, buttonHeight).build());
+		}).bounds(panelX, secondRow, panelWidth, EditorStyle.BUTTON_HEIGHT).build());
 
-		this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.config.done"), (button) -> this.done())
-				.bounds(rightX, secondRow, halfRight, buttonHeight)
-				.build());
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, (button) -> this.onClose())
-				.bounds(rightX + halfRight + gap, secondRow, rightWidth - halfRight - gap, buttonHeight)
-				.build());
+		this.addButtonRow(rightX, secondRow, rightWidth,
+				Button.builder(InventoryParticles.text("editor.config.done"), (button) -> this.done()),
+				Button.builder(CommonComponents.GUI_CANCEL, (button) -> this.onClose())
+		);
 
 		this.rebuildPanel();
 		if (previousPanel != null) {
@@ -245,8 +217,9 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.addReturnToGameButton();
 	}
 
-	private void withTooltip(AbstractWidget widget, Supplier<List<Component>> tooltip) {
-		this.tooltips.put(widget, tooltip);
+	private int getSegmentContentTop() {
+		int labelHeight = 12;
+		return this.bottomY + EditorStyle.SCREEN_OFFSET + labelHeight;
 	}
 
 	private void rebuildPanel() {
@@ -259,39 +232,6 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.coverageDirty = true;
 		this.previewDirty = true;
 		this.lastChangeTime = Util.getMillis();
-	}
-
-	private void onTickRateChanged(String value) {
-		double minTickRate = 0.5D;
-		double maxTickRate = 200.0D;
-		if (this.tickRateWidget == null) {
-			return;
-		}
-		try {
-			double ticksPerSecond = Double.parseDouble(value.trim());
-			if (ticksPerSecond < minTickRate || ticksPerSecond > maxTickRate) {
-				throw new NumberFormatException(value);
-			}
-			this.ticksPerSecond = ticksPerSecond;
-			this.renderer.setTicksPerSecond(ticksPerSecond);
-			this.tickRateWidget.setTextColor(FieldRowWidget.TEXT_COLOR);
-		} catch (NumberFormatException e) {
-			this.tickRateWidget.setTextColor(FieldRowWidget.INVALID_TEXT_COLOR);
-		}
-	}
-
-	private void resetItemPosition() {
-		this.itemX = this.previewX + this.previewWidth / 2.0D;
-		this.itemY = this.previewY + this.liveHeight / 2.0D;
-		this.holdingItem = false;
-	}
-
-	private boolean isLiveHovered(int mouseX, int mouseY) {
-		return mouseX >= this.previewX && mouseX <= this.previewX + this.previewWidth && mouseY >= this.previewY && mouseY <= this.previewY + this.liveHeight;
-	}
-
-	private boolean isItemHovered(int mouseX, int mouseY) {
-		return Math.abs(mouseX - this.itemX) <= 8 && Math.abs(mouseY - this.itemY) <= 8;
 	}
 
 	private ItemStack getPreviewStack() {
@@ -444,16 +384,16 @@ public class FamilyEditorScreen extends EditorScreen {
 			this.updateTemplates();
 		}
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderTitle(context);
 		if (this.tickRateWidget != null) {
-			context.text(this.font, InventoryParticles.text("editor.config.preview.tick_rate"), this.previewX, this.tickRateWidget.getY() + 6, -1);
+			this.tickRateWidget.renderLabel(context, this.font, this.previewX);
 		}
 
 		if (this.tab == Tab.PREVIEW) {
 			this.renderPreview(context, mouseX, mouseY);
 		}
 
-		this.extractTooltip(context, mouseX, mouseY);
+		this.renderWidgetTooltips(context, mouseX, mouseY);
 	}
 
 	private void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY) {
@@ -465,20 +405,16 @@ public class FamilyEditorScreen extends EditorScreen {
 			}
 		}
 
-		int padding = 6;
-		int labelHeight = 12;
+		int padding = EditorStyle.SCREEN_OFFSET;
 		State state = this.preview.getState();
 
-		if (this.holdingItem) {
-			this.itemX = Mth.clamp(mouseX, this.previewX + 2, this.previewX + this.previewWidth - 2);
-			this.itemY = Mth.clamp(mouseY, this.previewY + 2, this.previewY + this.liveHeight - 2);
-		}
-		this.renderLive(context, mouseX, mouseY, state);
+		this.previewHandle.update(mouseX, mouseY);
+		this.renderLive(context, state);
 
-		context.text(this.font, InventoryParticles.text("editor.family.preview.area"), this.previewX + padding, this.bottomY + padding, -1);
-		context.text(this.font, InventoryParticles.text("editor.family.preview.templates"), this.templatesX + padding, this.bottomY + padding, -1);
+		context.text(this.font, InventoryParticles.text("editor.family.preview.area"), this.previewX + padding, this.bottomY + padding, EditorStyle.TEXT_COLOR);
+		context.text(this.font, InventoryParticles.text("editor.family.preview.templates"), this.templatesX + padding, this.bottomY + padding, EditorStyle.TEXT_COLOR);
 		if (state == State.READY) {
-			int top = this.bottomY + padding + labelHeight;
+			int top = this.getSegmentContentTop();
 			this.renderArea(context, this.previewX + padding, top, this.areaWidth - padding * 2, this.bottomY + this.bottomHeight - padding - top);
 		}
 	}
@@ -495,14 +431,14 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.templatesGeneration = this.preview.getGeneration();
 		this.templatesState = state;
 		if (this.preview.isRecolorDisabled()) {
-			this.templatesWidget.setEntries(List.of(), InventoryParticles.text("editor.family.preview.recolor_disabled"));
+			this.templatesWidget.setEntries(List.of(), InventoryParticles.text("editor.family.preview.recolor_disabled"), this.preview::getItemColor);
 			return;
 		}
-		this.templatesWidget.setEntries(this.preview.getTemplates(), InventoryParticles.text("editor.family.preview.no_templates"));
+		this.templatesWidget.setEntries(this.preview.getTemplates(), InventoryParticles.text("editor.family.preview.no_templates"), this.preview::getItemColor);
 	}
 
-	private void renderLive(GuiGraphicsExtractor context, int mouseX, int mouseY, State state) {
-		int border = 2;
+	private void renderLive(GuiGraphicsExtractor context, State state) {
+		int border = EditorStyle.PANEL_BORDER;
 		int centerX = this.previewX + this.previewWidth / 2;
 		if (state != State.READY) {
 			String key = switch (state) {
@@ -510,7 +446,7 @@ public class FamilyEditorScreen extends EditorScreen {
 				case FAILED -> "editor.family.preview.failed";
 				default -> "editor.family.preview.empty";
 			};
-			this.renderCenteredLines(context, InventoryParticles.text(key), centerX, this.previewY + this.liveHeight / 2 - this.font.lineHeight / 2);
+			EditorStyle.drawCenteredLines(context, this.font, InventoryParticles.text(key), centerX, this.previewY + this.liveHeight / 2, this.previewWidth - EditorStyle.SCREEN_OFFSET * 2, EditorStyle.SECONDARY_TEXT_COLOR);
 			return;
 		}
 
@@ -521,30 +457,25 @@ public class FamilyEditorScreen extends EditorScreen {
 		}
 
 		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.liveHeight - border);
-		context.item(stack, (int) this.itemX - 8, (int) this.itemY - 8);
+		context.item(stack, (int) this.previewHandle.getX() - 8, (int) this.previewHandle.getY() - 8);
 		if (holder != null) {
-			this.renderer.advance(this.itemX, this.itemY, stack);
+			this.renderer.advance(this.previewHandle.getX(), this.previewHandle.getY(), stack);
 			this.renderer.render(context);
 		}
 		context.disableScissor();
 
 		String problemKey = this.preview.getProblemKey();
 		if (problemKey != null) {
-			this.renderCenteredLines(context, InventoryParticles.text(problemKey).withStyle(ChatFormatting.GOLD), centerX, this.previewY + this.liveHeight - this.font.lineHeight * 2 - border);
+			EditorStyle.drawCenteredLines(context, this.font, InventoryParticles.text(problemKey).withStyle(ChatFormatting.GOLD), centerX, this.previewY + this.liveHeight - this.font.lineHeight * 2, this.previewWidth - EditorStyle.SCREEN_OFFSET * 2, EditorStyle.SECONDARY_TEXT_COLOR);
 		}
 	}
 
 	private void renderArea(GuiGraphicsExtractor context, int x, int y, int width, int height) {
-		int messageGap = 4;
 		int top = y;
 		boolean[] mask = this.preview.getMask();
 		if (mask == null) {
 			Component message = InventoryParticles.text(this.preview.isUsesAutoArea() ? "editor.family.preview.area.fallback" : "editor.family.preview.area.not_auto");
-			for (var line : this.font.split(message, Math.max(20, width))) {
-				context.text(this.font, line, x, top, -6250336);
-				top += this.font.lineHeight + 1;
-			}
-			top += messageGap;
+			top += EditorStyle.drawLines(context, this.font, message, x, top, width, EditorStyle.SECONDARY_TEXT_COLOR) + EditorStyle.BUTTON_GAP;
 		}
 
 		Identifier texture = this.preview.getItemTexture();
@@ -556,12 +487,11 @@ public class FamilyEditorScreen extends EditorScreen {
 		int size = available >= imageSize ? available / imageSize * imageSize : available;
 		int left = x + (width - size) / 2;
 		int upper = top + (y + height - top - size) / 2;
-		DrawUtils.drawTexture(context, texture, left, upper, 0, 0, size, size, size, size);
+		EditorStyle.drawTexture(context, texture, left, upper, size, size, this.preview.getItemColor());
 
 		if (mask == null) {
 			return;
 		}
-		int maskColor = 0x90BA62CE;
 		for (int i = 0; i < mask.length; i++) {
 			if (!mask[i]) {
 				continue;
@@ -572,28 +502,7 @@ public class FamilyEditorScreen extends EditorScreen {
 			int pixelRight = left + (pixelX + 1) * size / imageSize;
 			int pixelUpper = upper + pixelY * size / imageSize;
 			int pixelLower = upper + (pixelY + 1) * size / imageSize;
-			context.fill(pixelLeft, pixelUpper, Math.max(pixelLeft + 1, pixelRight), Math.max(pixelUpper + 1, pixelLower), maskColor);
-		}
-	}
-
-	private void renderCenteredLines(GuiGraphicsExtractor context, Component text, int centerX, int y) {
-		int lineY = y;
-		for (var line : this.font.split(text, Math.max(20, this.previewWidth - 12))) {
-			context.centeredText(this.font, line, centerX, lineY, -6250336);
-			lineY += this.font.lineHeight + 1;
-		}
-	}
-
-	private void extractTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-		if (!EditorTooltips.isEnabled()) {
-			return;
-		}
-		for (Map.Entry<AbstractWidget, Supplier<List<Component>>> entry : this.tooltips.entrySet()) {
-			AbstractWidget widget = entry.getKey();
-			if (widget.visible && widget.isMouseOver(mouseX, mouseY)) {
-				CursorTooltipPositioner.render(context, entry.getValue().get(), mouseX, mouseY);
-				return;
-			}
+			context.fill(pixelLeft, pixelUpper, Math.max(pixelLeft + 1, pixelRight), Math.max(pixelUpper + 1, pixelLower), EditorStyle.ACCENT_MASK_COLOR);
 		}
 	}
 
@@ -616,30 +525,10 @@ public class FamilyEditorScreen extends EditorScreen {
 	*///?}
 
 	private boolean handlePreviewClick(int mouseX, int mouseY, int button) {
-		if (this.tab != Tab.PREVIEW || this.preview.getState() != State.READY || !this.isLiveHovered(mouseX, mouseY) || !this.holdingItem && !this.isItemHovered(mouseX, mouseY)) {
+		if (this.tab != Tab.PREVIEW || this.preview.getState() != State.READY) {
 			return false;
 		}
-
-		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-			if (this.holdingItem) {
-				this.itemX = mouseX;
-				this.itemY = mouseY;
-			}
-			this.holdingItem = !this.holdingItem;
-			return true;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-			this.renderer.spawn(this.itemX, this.itemY, this.getPreviewStack(), false);
-			return true;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
-			this.renderer.spawn(this.itemX, this.itemY, this.getPreviewStack(), true);
-			return true;
-		}
-
-		return false;
+		return this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> this.renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), this.getPreviewStack(), single));
 	}
 
 	@Override

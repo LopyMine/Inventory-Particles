@@ -73,12 +73,10 @@ public class NbtConditionsScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int buttonHeight = 20;
-		int offset = 6;
-		int gap = 4;
-		int labelY = 26;
+		int buttonHeight = EditorStyle.BUTTON_HEIGHT;
+		int gap = EditorStyle.BUTTON_GAP;
 		int labelOffset = 3;
-		int top = labelY + this.font.lineHeight + labelOffset;
+		int top = EditorStyle.CONTENT_TOP + this.font.lineHeight + labelOffset;
 		int slotSize = 20;
 		int arrowWidth = 12;
 
@@ -87,11 +85,12 @@ public class NbtConditionsScreen extends EditorScreen {
 		}
 		this.menu = null;
 
-		int contentBottom = this.height - (buttonHeight + offset) * 2;
-		int firstRow = contentBottom + offset / 2;
-		int secondRow = firstRow + buttonHeight + 2;
-		int panelsWidth = this.width - offset * 2 - gap;
-		int treeWidth = panelsWidth / 2;
+		Columns columns = this.getColumns(0.5F, 0, 2);
+		int offset = columns.leftX();
+		int contentBottom = columns.bottom();
+		int firstRow = columns.footerTop();
+		int secondRow = nextRow(firstRow);
+		int treeWidth = columns.leftWidth();
 
 		this.treeWidget = new NbtTreeWidget(offset, top, treeWidth, contentBottom - top, this::getRowState, this::isRowHighlighted, this::openRowMenu);
 		this.addRenderableWidget(this.treeWidget);
@@ -104,16 +103,16 @@ public class NbtConditionsScreen extends EditorScreen {
 				.build());
 		addButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.nbt.item.add")));
 		this.nextSlotsButton = this.addRenderableWidget(Button.builder(Component.literal("›"), (button) -> this.scrollSlots(1))
-				.bounds(addButton.getX() - 2 - arrowWidth, firstRow, arrowWidth, buttonHeight)
+				.bounds(addButton.getX() - EditorStyle.ROW_GAP - arrowWidth, firstRow, arrowWidth, buttonHeight)
 				.build());
 
-		this.slotsX = offset + arrowWidth + 2;
+		this.slotsX = offset + arrowWidth + EditorStyle.ROW_GAP;
 		this.slotsY = firstRow;
-		this.slotsWidth = this.nextSlotsButton.getX() - 2 - this.slotsX;
+		this.slotsWidth = this.nextSlotsButton.getX() - EditorStyle.ROW_GAP - this.slotsX;
 		this.slotsCount = Math.max(0, this.slotsWidth / slotSize);
 
-		int listX = offset + treeWidth + gap;
-		int listWidth = panelsWidth - treeWidth;
+		int listX = columns.rightX();
+		int listWidth = columns.rightWidth();
 		this.conditionsWidget = new NbtConditionsListWidget(listX, top, listWidth, contentBottom - top, this.editable, this::isLineHighlighted, new NbtConditionsListWidget.Listener() {
 			@Override
 			public void onChip(Line line) {
@@ -544,7 +543,7 @@ public class NbtConditionsScreen extends EditorScreen {
 		int screenMouseY = blocked ? -1 : mouseY;
 
 		this.renderScreen(context, screenMouseX, screenMouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderTitle(context);
 		this.renderLabel(context, InventoryParticles.text("editor.nbt.tree.title"), this.treeWidget);
 		this.renderLabel(context, InventoryParticles.text("editor.nbt.conditions.title"), this.conditionsWidget);
 
@@ -555,7 +554,7 @@ public class NbtConditionsScreen extends EditorScreen {
 			int hintY = this.conditionsWidget.getY() + LineListWidget.PADDING + LineListWidget.LINE_HEIGHT * 2;
 			int hintWidth = this.conditionsWidget.getWidth() - LineListWidget.PADDING * 4;
 			for (FormattedCharSequence line : this.font.split(InventoryParticles.text("editor.nbt.conditions.empty"), hintWidth)) {
-				context.centeredText(this.font, line, this.conditionsWidget.getX() + this.conditionsWidget.getWidth() / 2, hintY, -6250336);
+				context.centeredText(this.font, line, this.conditionsWidget.getX() + this.conditionsWidget.getWidth() / 2, hintY, EditorStyle.SECONDARY_TEXT_COLOR);
 				hintY += this.font.lineHeight + 1;
 			}
 		}
@@ -582,7 +581,7 @@ public class NbtConditionsScreen extends EditorScreen {
 		int labelOffset = 3;
 		int labelIndent = 2;
 		int y = widget.getY() - this.font.lineHeight - labelOffset;
-		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(label, widget.getWidth() - labelIndent)), widget.getX() + labelIndent, y, -1);
+		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(label, widget.getWidth() - labelIndent)), widget.getX() + labelIndent, y, EditorStyle.TEXT_COLOR);
 	}
 
 	@Nullable
@@ -595,13 +594,7 @@ public class NbtConditionsScreen extends EditorScreen {
 		for (int i = 0; i < visible; i++) {
 			Slot slot = slots.get(this.slotsOffset + i);
 			int x = this.slotsX + i * slotSize;
-			if (this.isActive(slot)) {
-				int activeColor = 0x60FFDD00;
-				context.fill(x, top, x + slotSize, top + slotSize, activeColor);
-			} else if (slot == hovered) {
-				int hoverColor = 0x30FFFFFF;
-				context.fill(x, top, x + slotSize, top + slotSize, hoverColor);
-			}
+			EditorStyle.drawSlot(context, x, top, slotSize, this.isActive(slot), slot == hovered);
 			context.item(slot.stack(), x + 2, top + 2);
 		}
 		return hovered;
@@ -621,13 +614,13 @@ public class NbtConditionsScreen extends EditorScreen {
 			text.append(InventoryParticles.text("editor.nbt.status.not_matched").withStyle(ChatFormatting.RED));
 		}
 
-		int padding = 6;
+		int padding = EditorStyle.SCREEN_OFFSET;
 		int areaX = this.treeWidget.getX();
 		int areaY = this.doneButton.getY();
 		int areaWidth = this.treeWidget.getWidth();
 		int areaHeight = this.doneButton.getHeight();
 		int y = areaY + (areaHeight - this.font.lineHeight) / 2 + 1;
-		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(text, areaWidth - padding * 2)), areaX + padding, y, -1);
+		context.text(this.font, Language.getInstance().getVisualOrder(this.font.substrByWidth(text, areaWidth - padding * 2)), areaX + padding, y, EditorStyle.TEXT_COLOR);
 
 		return !empty && !this.evaluation.matched() && mouseX >= areaX && mouseX < areaX + areaWidth && mouseY >= areaY && mouseY < areaY + areaHeight;
 	}

@@ -279,6 +279,8 @@
 	"${mod_id}.editor.selection.source.pack": "Your pack, items: %s",
 	"${mod_id}.editor.selection.source.mod": "Mod, items: %s",
 	"${mod_id}.editor.selection.source.other_pack": "Another pack, items: %s",
+	"${mod_id}.editor.selection.tooltip.pack": "Pack: %s",
+	"${mod_id}.editor.selection.tooltip.mod": "Mod: %s",
 
 	"${mod_id}.editor.items.empty": "No items found",
 	"${mod_id}.editor.items.unknown": "Unknown item",

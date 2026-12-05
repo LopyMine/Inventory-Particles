@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.*;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
 import net.lopymine.ip.utils.InputUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class SelectionGridWidget<T> extends EditorScrollArea {
@@ -24,8 +24,7 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 	public static final int PADDING = 4;
 	public static final int SCROLLBAR_INSET = 2;
 
-	private static final int HIGHLIGHT_COLOR = 0xFFFFDD00;
-	private static final int SELECTION_COLOR = 0xFFFFFFFF;
+	private static final int SELECTED_BORDER_COLOR = 0xFFFFFFFF;
 
 	private final List<T> entries = new ArrayList<>();
 	private final Predicate<T> highlighted;
@@ -245,10 +244,10 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 				int y = top + row * CELL_SIZE - scroll;
 
 				if (this.highlighted.test(entry)) {
-					drawBorder(context, x + 1, y + 1, HIGHLIGHT_COLOR);
+					drawBorder(context, x + 1, y + 1, EditorStyle.HIGHLIGHT_COLOR);
 				}
 				if (this.isSelected(entry)) {
-					drawBorder(context, x + 1, y + 1, SELECTION_COLOR);
+					drawBorder(context, x + 1, y + 1, SELECTED_BORDER_COLOR);
 				}
 			}
 		}
@@ -258,13 +257,7 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 		this.extractScrollbar(context, mouseX, mouseY);
 
 		if (this.entries.isEmpty()) {
-			Font font = Minecraft.getInstance().font;
-			List<FormattedCharSequence> lines = font.split(this.getEmptyText(), Math.max(20, this.getWidth() - PADDING * 4));
-			int lineY = this.getY() + (this.getHeight() - lines.size() * (font.lineHeight + 1)) / 2;
-			for (FormattedCharSequence line : lines) {
-				context.centeredText(font, line, this.getX() + this.getWidth() / 2, lineY, -6250336);
-				lineY += font.lineHeight + 1;
-			}
+			EditorStyle.drawCenteredLines(context, Minecraft.getInstance().font, this.getEmptyText(), this.getX() + this.getWidth() / 2, this.getY() + this.getHeight() / 2, this.getWidth() - PADDING * 4, EditorStyle.SECONDARY_TEXT_COLOR);
 			return;
 		}
 

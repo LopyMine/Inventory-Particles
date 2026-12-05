@@ -1,8 +1,9 @@
 package net.lopymine.ip.editor.family;
 
 import java.util.*;
-import java.util.function.Function;
+import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.family.FamilyPreview.TemplatePair;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
@@ -16,7 +17,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 public class TemplatesPreviewWidget extends EditorScrollArea {
@@ -32,16 +32,18 @@ public class TemplatesPreviewWidget extends EditorScrollArea {
 	private final List<TemplatePair> entries = new ArrayList<>();
 	@Nullable
 	private Component emptyText;
+	private IntSupplier tint = () -> -1;
 
 	public TemplatesPreviewWidget(int x, int y, int width, int height, Function<Identifier, Identifier> templateTextures) {
 		super(x, y, width, height, Component.empty(), CELL_HEIGHT / 2);
 		this.templateTextures = templateTextures;
 	}
 
-	public void setEntries(List<TemplatePair> entries, @Nullable Component emptyText) {
+	public void setEntries(List<TemplatePair> entries, @Nullable Component emptyText, IntSupplier tint) {
 		this.entries.clear();
 		this.entries.addAll(entries);
 		this.emptyText = emptyText;
+		this.tint = tint;
 		this.setScrollAmount(0.0D);
 	}
 
@@ -66,11 +68,7 @@ public class TemplatesPreviewWidget extends EditorScrollArea {
 		Font font = Minecraft.getInstance().font;
 		if (this.entries.isEmpty()) {
 			if (this.emptyText != null) {
-				int lineY = this.getY() + PADDING;
-				for (FormattedCharSequence line : font.split(this.emptyText, Math.max(20, this.getWidth() - PADDING * 2))) {
-					context.text(font, line, this.getX() + PADDING, lineY, -6250336);
-					lineY += font.lineHeight + 1;
-				}
+				EditorStyle.drawLines(context, font, this.emptyText, this.getX() + PADDING, this.getY() + PADDING, this.getWidth() - PADDING * 2, EditorStyle.SECONDARY_TEXT_COLOR);
 			}
 			return;
 		}
@@ -93,23 +91,23 @@ public class TemplatesPreviewWidget extends EditorScrollArea {
 			boolean cellHovered = mouseX >= x && mouseX < x + CELL_WIDTH && mouseY >= y && mouseY < y + CELL_HEIGHT && this.isMouseOver(mouseX, mouseY) && mouseX < this.scrollBarX();
 			if (cellHovered) {
 				hovered = pair;
-				context.fill(x, y, x + CELL_WIDTH - 2, y + CELL_HEIGHT - 2, 0x30FFFFFF);
+				context.fill(x, y, x + CELL_WIDTH - 2, y + CELL_HEIGHT - 2, EditorStyle.SLOT_HOVER_COLOR);
 			}
 
 			int centerY = y + (CELL_HEIGHT - 2) / 2;
 			int templateX = x + 3;
 			DrawUtils.drawTexture(context, this.templateTextures.apply(pair.template()), templateX, centerY - TEMPLATE_SIZE / 2, 0, 0, TEMPLATE_SIZE, TEMPLATE_SIZE, TEMPLATE_SIZE, TEMPLATE_SIZE);
-			context.centeredText(font, "→", templateX + TEMPLATE_SIZE + ARROW_WIDTH / 2, centerY - font.lineHeight / 2, -6250336);
+			context.centeredText(font, "→", templateX + TEMPLATE_SIZE + ARROW_WIDTH / 2, centerY - font.lineHeight / 2, EditorStyle.SECONDARY_TEXT_COLOR);
 
 			int generatedX = templateX + TEMPLATE_SIZE + ARROW_WIDTH;
 			if (pair.generated() == null) {
-				context.centeredText(font, "?", generatedX + GENERATED_SIZE / 2, centerY - font.lineHeight / 2, 0xFFFF5555);
+				context.centeredText(font, "?", generatedX + GENERATED_SIZE / 2, centerY - font.lineHeight / 2, EditorStyle.INVALID_TEXT_COLOR);
 				continue;
 			}
 			int maxSide = Math.max(1, Math.max(pair.width(), pair.height()));
 			int width = Math.max(1, GENERATED_SIZE * pair.width() / maxSide);
 			int height = Math.max(1, GENERATED_SIZE * pair.height() / maxSide);
-			DrawUtils.drawTexture(context, pair.generated(), generatedX + (GENERATED_SIZE - width) / 2, centerY - height / 2, 0, 0, width, height, width, height);
+			EditorStyle.drawTexture(context, pair.generated(), generatedX + (GENERATED_SIZE - width) / 2, centerY - height / 2, width, height, this.tint.getAsInt());
 		}
 		context.disableScissor();
 

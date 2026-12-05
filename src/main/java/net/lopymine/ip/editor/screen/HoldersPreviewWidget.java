@@ -2,16 +2,14 @@ package net.lopymine.ip.editor.screen;
 
 import java.util.*;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.editor.EditorItems;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
-import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.ip.yacl.screen.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
 
@@ -115,13 +113,7 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 
 		if (this.previewItems.isEmpty()) {
 			Component hint = InventoryParticles.text(this.config == null ? "editor.selection.select_hint" : "editor.selection.no_items");
-			Font font = Minecraft.getInstance().font;
-			List<FormattedCharSequence> lines = font.split(hint, Math.max(20, this.getWidth() - 16));
-			int lineY = this.getY() + (this.getHeight() - lines.size() * (font.lineHeight + 1)) / 2;
-			for (FormattedCharSequence line : lines) {
-				context.centeredText(font, line, this.getX() + this.getWidth() / 2, lineY, -6250336);
-				lineY += font.lineHeight + 1;
-			}
+			EditorStyle.drawCenteredLines(context, Minecraft.getInstance().font, hint, this.getX() + this.getWidth() / 2, this.getY() + this.getHeight() / 2, this.getWidth() - SelectionGridWidget.PADDING * 4, EditorStyle.SECONDARY_TEXT_COLOR);
 		}
 
 		if (this.hoveredItem != null && this.hoveredItem.stack().isEmpty()) {

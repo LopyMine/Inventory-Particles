@@ -3,6 +3,7 @@ package net.lopymine.ip.editor.nbt;
 import java.util.*;
 import java.util.function.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.nbt.NbtConditionTree.Segment;
 import net.lopymine.ip.element.predicate.nbt.*;
 import net.minecraft.ChatFormatting;
@@ -107,8 +108,7 @@ public class NbtTreeWidget extends LineListWidget<NbtTreeWidget.Row> {
 	protected void renderLine(GuiGraphicsExtractor context, Font font, Row row, int x, int y, int width, boolean hovered) {
 		RowState state = this.states.apply(row);
 		if (this.highlighted.test(row)) {
-			int highlightColor = 0x50BA62CE;
-			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, highlightColor);
+			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, EditorStyle.ACCENT_HIGHLIGHT_COLOR);
 		} else if (state == RowState.CONDITION) {
 			int conditionColor = 0x40FFDD00;
 			context.fill(x - 2, y - 2, x + width + 2, y + LINE_HEIGHT - 2, conditionColor);
@@ -116,7 +116,7 @@ public class NbtTreeWidget extends LineListWidget<NbtTreeWidget.Row> {
 
 		int textX = x + row.depth() * INDENT;
 		if (row.isExpandable()) {
-			context.text(font, Component.literal(this.expanded.contains(row.key()) ? "▾" : "▸"), textX, y, 0xFFAAAAAA);
+			context.text(font, Component.literal(this.expanded.contains(row.key()) ? "▾" : "▸"), textX, y, EditorStyle.DETAIL_COLOR);
 		}
 		textX += INDENT;
 
@@ -125,7 +125,7 @@ public class NbtTreeWidget extends LineListWidget<NbtTreeWidget.Row> {
 		text.append(getValueText(row));
 
 		int available = x + width - textX;
-		context.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(text, available)), textX, y, -1);
+		context.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(text, available)), textX, y, EditorStyle.TEXT_COLOR);
 	}
 
 	private static Component getValueText(Row row) {

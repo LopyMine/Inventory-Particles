@@ -15,12 +15,10 @@ import org.jetbrains.annotations.Nullable;
 
 public class ParticlesResourcePackEditorScreen extends EditorScreen {
 
-	private static final int BUTTON_WIDTH = 220;
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int BUTTON_OFFSET = 4;
-
 	@Nullable
 	private final Screen parent;
+
+	private int titleY;
 
 	public ParticlesResourcePackEditorScreen(@Nullable Screen parent) {
 		super(InventoryParticles.text("editor.title"));
@@ -29,22 +27,17 @@ public class ParticlesResourcePackEditorScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int x = (this.width - BUTTON_WIDTH) / 2;
-		int y = this.height / 2 - BUTTON_HEIGHT - BUTTON_OFFSET;
+		int x = (this.width - EditorStyle.MENU_BUTTON_WIDTH) / 2;
+		int titleHeight = this.font.lineHeight + EditorStyle.SECTION_GAP + 20;
+		int groupHeight = nextRow(EditorStyle.BUTTON_HEIGHT) + EditorStyle.SECTION_GAP + EditorStyle.BUTTON_HEIGHT;
+		this.titleY = (this.height - titleHeight - groupHeight) / 2;
 
-		this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.create_new"), (button) -> {
-			ScreenUtils.set(this.createPackNameScreen());
-		}).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-
-		y += BUTTON_HEIGHT + BUTTON_OFFSET;
-		this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.edit_another"), (button) -> {
-			ScreenUtils.set(new ParticlesPackSelectionScreen(this));
-		}).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-
-		y += (BUTTON_HEIGHT + BUTTON_OFFSET) * 2;
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> {
-			this.onClose();
-		}).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+		int y = this.titleY + titleHeight;
+		this.addButtonRow(x, y, EditorStyle.MENU_BUTTON_WIDTH, Button.builder(InventoryParticles.text("editor.create_new"), (button) -> ScreenUtils.set(this.createPackNameScreen())));
+		y = nextRow(y);
+		this.addButtonRow(x, y, EditorStyle.MENU_BUTTON_WIDTH, Button.builder(InventoryParticles.text("editor.edit_another"), (button) -> ScreenUtils.set(new ParticlesPackSelectionScreen(this))));
+		y += EditorStyle.BUTTON_HEIGHT + EditorStyle.SECTION_GAP;
+		this.addButtonRow(x, y, EditorStyle.MENU_BUTTON_WIDTH, Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
 
 		this.addReturnToGameButton();
 	}
@@ -79,7 +72,7 @@ public class ParticlesResourcePackEditorScreen extends EditorScreen {
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, this.height / 4, -1);
+		this.renderTitle(context, this.titleY);
 	}
 
 	@Override

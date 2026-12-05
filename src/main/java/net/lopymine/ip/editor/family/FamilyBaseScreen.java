@@ -1,14 +1,15 @@
 package net.lopymine.ip.editor.family;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.config.particle.*;
+import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.PackEditSession;
 import net.lopymine.ip.editor.family.FamilyPreview.State;
+import net.lopymine.ip.editor.preview.*;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
 import net.lopymine.ip.editor.widget.EditorScreen;
 import net.lopymine.ip.family.*;
@@ -23,7 +24,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.*;
-import net.minecraft.util.Mth;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
@@ -41,15 +41,14 @@ public class FamilyBaseScreen extends EditorScreen {
 
 	private Button baseButton;
 	private List<FormattedCharSequence> lines = List.of();
+	private int titleY;
 	private int previewX;
 	private int previewY;
 	private int previewSize;
 	private int textX;
 	private int textY;
 	private boolean exporting;
-	private double itemX = -1;
-	private double itemY = -1;
-	private boolean holdingItem;
+	private final PreviewHandle previewHandle = new PreviewHandle();
 
 	public FamilyBaseScreen(@Nullable Screen parent, PackEditSession session, Item item, Consumer<List<ParticleConfig>> onBase, Runnable onScratch) {
 		super(InventoryParticles.text("editor.family_base.title"));
@@ -73,58 +72,34 @@ public class FamilyBaseScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int buttonHeight = 20;
-		int buttonGap = 4;
 		int previewSize = 128;
-		int gap = 12;
-		int sectionGap = 16;
-		int textWidth = 220;
+		int textWidth = EditorStyle.MENU_BUTTON_WIDTH;
+		int gap = EditorStyle.SECTION_GAP;
 
 		this.lines = this.font.split(InventoryParticles.text("editor.family_base.message"), textWidth);
-		int lineHeight = this.font.lineHeight + 1;
-		int textHeight = this.lines.size() * lineHeight;
+		int textHeight = this.lines.size() * (this.font.lineHeight + 1);
 		int bodyHeight = Math.max(previewSize, textHeight);
 		int groupWidth = previewSize + gap + textWidth;
+		int buttonsHeight = EditorStyle.BUTTON_HEIGHT * 2 + EditorStyle.ROW_GAP;
 		int left = (this.width - groupWidth) / 2;
-		int top = (this.height - bodyHeight - sectionGap - buttonHeight * 2 - buttonGap) / 2;
+		int top = (this.height - bodyHeight - EditorStyle.SECTION_GAP - buttonsHeight) / 2;
+		this.titleY = top - EditorStyle.SECTION_GAP - this.font.lineHeight;
 
 		this.previewSize = previewSize;
 		this.previewX = left;
 		this.previewY = top + (bodyHeight - previewSize) / 2;
 		this.textX = left + previewSize + gap;
 		this.textY = top + (bodyHeight - textHeight) / 2;
+		this.previewHandle.setArea(this.previewX, this.previewY, previewSize, previewSize);
 
-		int buttonY = top + bodyHeight + sectionGap;
-		int buttonWidth = (groupWidth - buttonGap) / 2;
-		this.baseButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family_base.base"), (button) -> this.useAsBase())
-				.bounds(left, buttonY, buttonWidth, buttonHeight)
-				.build());
-		this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.family_base.scratch"), (button) -> this.startFromScratch())
-				.bounds(left + buttonWidth + buttonGap, buttonY, groupWidth - buttonWidth - buttonGap, buttonHeight)
-				.build());
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds(left, buttonY + buttonHeight + buttonGap, groupWidth, buttonHeight)
-				.build());
-
-		if (!this.isPreviewHovered((int) this.itemX, (int) this.itemY)) {
-			this.resetItemPosition();
-		}
+		int buttonY = top + bodyHeight + EditorStyle.SECTION_GAP;
+		this.baseButton = this.addButtonRow(left, buttonY, groupWidth,
+				Button.builder(InventoryParticles.text("editor.family_base.base"), (button) -> this.useAsBase()),
+				Button.builder(InventoryParticles.text("editor.family_base.scratch"), (button) -> this.startFromScratch())
+		).get(0);
+		this.addButtonRow(left, nextRow(buttonY), groupWidth, Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
 
 		this.addReturnToGameButton();
-	}
-
-	private void resetItemPosition() {
-		this.itemX = this.previewX + this.previewSize / 2.0D;
-		this.itemY = this.previewY + this.previewSize / 2.0D;
-		this.holdingItem = false;
-	}
-
-	private boolean isPreviewHovered(int mouseX, int mouseY) {
-		return mouseX >= this.previewX && mouseX <= this.previewX + this.previewSize && mouseY >= this.previewY && mouseY <= this.previewY + this.previewSize;
-	}
-
-	private boolean isItemHovered(int mouseX, int mouseY) {
-		return Math.abs(mouseX - this.itemX) <= 8 && Math.abs(mouseY - this.itemY) <= 8;
 	}
 
 	//? if >=1.21.11 {
@@ -146,29 +121,12 @@ public class FamilyBaseScreen extends EditorScreen {
 	*///?}
 
 	private boolean handlePreviewClick(int mouseX, int mouseY, int button) {
-		if (!this.isPreviewHovered(mouseX, mouseY) || !this.holdingItem && !this.isItemHovered(mouseX, mouseY)) {
-			return false;
-		}
-
-		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-			if (this.holdingItem) {
-				this.itemX = mouseX;
-				this.itemY = mouseY;
-			}
-			this.holdingItem = !this.holdingItem;
-			return true;
-		}
-
-		boolean single = button == InputConstants.MOUSE_BUTTON_MIDDLE;
-		if (button == InputConstants.MOUSE_BUTTON_RIGHT || single) {
+		return this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> {
 			ItemStack stack = ItemStackUtils.create(this.item);
 			for (EditorParticlesRenderer renderer : this.renderers) {
-				renderer.spawn(this.itemX, this.itemY, stack, single);
+				renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), stack, single);
 			}
-			return true;
-		}
-
-		return false;
+		});
 	}
 
 	private boolean isReady() {
@@ -223,12 +181,11 @@ public class FamilyBaseScreen extends EditorScreen {
 		this.baseButton.active = !this.exporting && this.isReady();
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
-		int titleOffset = 20;
-		context.centeredText(this.font, this.title, this.width / 2, this.previewY - titleOffset, -1);
+		this.renderTitle(context, this.titleY);
 
 		int lineY = this.textY;
 		for (FormattedCharSequence line : this.lines) {
-			context.text(this.font, line, this.textX, lineY, -1);
+			context.text(this.font, line, this.textX, lineY, EditorStyle.TEXT_COLOR);
 			lineY += this.font.lineHeight + 1;
 		}
 
@@ -236,14 +193,11 @@ public class FamilyBaseScreen extends EditorScreen {
 	}
 
 	private void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-		int border = 2;
+		int border = EditorStyle.PANEL_BORDER;
 		int itemHalf = 8;
-		if (this.holdingItem) {
-			this.itemX = Mth.clamp(mouseX, this.previewX + border, this.previewX + this.previewSize - border);
-			this.itemY = Mth.clamp(mouseY, this.previewY + border, this.previewY + this.previewSize - border);
-		}
-		double centerX = this.itemX;
-		double centerY = this.itemY;
+		this.previewHandle.update(mouseX, mouseY);
+		double centerX = this.previewHandle.getX();
+		double centerY = this.previewHandle.getY();
 		ItemStack stack = ItemStackUtils.create(this.item);
 
 		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewSize - border, this.previewY + this.previewSize - border);

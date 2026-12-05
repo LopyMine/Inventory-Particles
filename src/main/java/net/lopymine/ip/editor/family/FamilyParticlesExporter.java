@@ -37,13 +37,17 @@ public class FamilyParticlesExporter {
 				continue;
 			}
 
+			boolean single = previews.size() == 1;
+			String baseName = single ? itemPath : "%s_%s".formatted(itemPath, i);
+			String texturesPath = single ? itemPath : "%s/%s".formatted(itemPath, i);
+
 			ArrayList<ITexture> textures = new ArrayList<>();
 			for (ITexture texture : source.getTextures()) {
 				if (!(texture instanceof EditorImageTexture generated)) {
 					textures.add(texture);
 					continue;
 				}
-				String name = "%s/%s/%s".formatted(itemPath, i, getTemplateName(preview, generated.getId()));
+				String name = "%s/%s".formatted(texturesPath, getTemplateName(preview, generated.getId()));
 				if (writeTexture(generated.getId(), texturesFolder.resolve(name + ".png"))) {
 					textures.add(new AtlasTexture(InventoryParticles.id(namespace, name), InventoryParticlesAtlasManager.ATLAS_ID));
 				}
@@ -52,14 +56,14 @@ public class FamilyParticlesExporter {
 			Identifier autoArea = null;
 			boolean[] mask = preview.getMask();
 			if (mask != null) {
-				String name = "%s_%s.png".formatted(itemPath, i);
+				String name = baseName + ".png";
 				writeMask(mask, preview.getImageSize(), areasFolder.resolve(name));
 				autoArea = InventoryParticles.id(namespace, "%s/%s/%s".formatted(InventoryParticles.MOD_ID, ParticleSpawnAreaId.FOLDER_NAME, name));
 			}
 
 			FamilyBasicHolder basicHolder = particle.getBasicHolder().copy();
 			ParticleSpawnAreaId spawnArea = replaceAuto(basicHolder.getSpawnArea(), autoArea);
-			ParticleHolder holder = basicHolder.toHolder(previews.size() == 1 ? itemPath : "%s_%s".formatted(itemPath, i), item, spawnArea);
+			ParticleHolder holder = basicHolder.toHolder(baseName, item, spawnArea);
 
 			ParticleConfig config = source.copy();
 			config.setTextures(textures);

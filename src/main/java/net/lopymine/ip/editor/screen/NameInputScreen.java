@@ -1,6 +1,7 @@
 package net.lopymine.ip.editor.screen;
 
 import java.util.function.*;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.*;
 import net.lopymine.mossylib.utils.ScreenUtils;
 import net.minecraft.ChatFormatting;
@@ -11,10 +12,6 @@ import net.minecraft.network.chat.*;
 import org.jetbrains.annotations.Nullable;
 
 public class NameInputScreen extends EditorScreen {
-
-	private static final int WIDGET_WIDTH = 220;
-	private static final int WIDGET_HEIGHT = 20;
-	private static final int WIDGET_OFFSET = 4;
 
 	@Nullable
 	private final Screen parent;
@@ -27,6 +24,8 @@ public class NameInputScreen extends EditorScreen {
 	private final Function<String, Component> subtitle;
 
 	private EditBox nameWidget;
+	private int titleY;
+	private int groupTop;
 	private Button confirmButton;
 
 	public NameInputScreen(
@@ -51,29 +50,28 @@ public class NameInputScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int x = (this.width - WIDGET_WIDTH) / 2;
-		int y = this.height / 2 - WIDGET_HEIGHT;
+		int width = EditorStyle.MENU_BUTTON_WIDTH;
+		int x = (this.width - width) / 2;
+		int subtitleHeight = this.subtitle == null ? 0 : this.font.lineHeight + EditorStyle.BUTTON_GAP;
+		int titleHeight = this.font.lineHeight + EditorStyle.SECTION_GAP + 20;
+		int groupHeight = subtitleHeight + EditorStyle.BUTTON_HEIGHT + EditorStyle.SECTION_GAP + nextRow(EditorStyle.BUTTON_HEIGHT);
+		this.titleY = (this.height - titleHeight - groupHeight) / 2;
+		this.groupTop = this.titleY + titleHeight;
 
-		this.nameWidget = new EditBox(this.font, x, y, WIDGET_WIDTH, WIDGET_HEIGHT, this.hint);
+		int y = this.groupTop + subtitleHeight;
+		this.nameWidget = new EditBox(this.font, x, y, width, EditorStyle.BUTTON_HEIGHT, this.hint);
 		this.nameWidget.setMaxLength(128);
 		this.nameWidget.setHint(this.hint.copy().withStyle(ChatFormatting.WHITE));
 		this.nameWidget.setValue(this.initialValue);
 		this.nameWidget.setResponder((value) -> this.confirmButton.active = this.validator.test(value.trim()));
 		this.addRenderableWidget(this.nameWidget);
 
-		y += WIDGET_HEIGHT + WIDGET_OFFSET * 4;
-		this.confirmButton = this.addRenderableWidget(Button.builder(this.confirmText, (button) -> this.confirm())
-				.bounds(x, y, WIDGET_WIDTH, WIDGET_HEIGHT)
-				.build());
+		y += EditorStyle.BUTTON_HEIGHT + EditorStyle.SECTION_GAP;
+		this.confirmButton = this.addButtonRow(x, y, width, Button.builder(this.confirmText, (button) -> this.confirm())).get(0);
 		this.confirmButton.active = this.validator.test(this.initialValue.trim());
-
-		y += WIDGET_HEIGHT + WIDGET_OFFSET;
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds(x, y, WIDGET_WIDTH, WIDGET_HEIGHT)
-				.build());
+		this.addButtonRow(x, nextRow(y), width, Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
 
 		this.setInitialFocus(this.nameWidget);
-
 		this.addReturnToGameButton();
 	}
 
@@ -89,11 +87,11 @@ public class NameInputScreen extends EditorScreen {
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
-		context.centeredText(this.font, this.title, this.width / 2, this.height / 4, -1);
+		this.renderTitle(context, this.titleY);
 
 		if (this.subtitle != null) {
 			Component component = this.subtitle.apply(this.nameWidget.getValue().trim());
-			context.centeredText(this.font, component, this.width / 2, this.nameWidget.getY() - WIDGET_OFFSET - this.font.lineHeight, -6250336);
+			context.centeredText(this.font, component, this.width / 2, this.groupTop, EditorStyle.SECONDARY_TEXT_COLOR);
 		}
 	}
 

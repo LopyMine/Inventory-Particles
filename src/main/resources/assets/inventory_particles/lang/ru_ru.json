@@ -279,6 +279,8 @@
 	"${mod_id}.editor.selection.source.pack": "Ваш пак, предметов: %s",
 	"${mod_id}.editor.selection.source.mod": "Мод, предметов: %s",
 	"${mod_id}.editor.selection.source.other_pack": "Другой пак, предметов: %s",
+	"${mod_id}.editor.selection.tooltip.pack": "Пак: %s",
+	"${mod_id}.editor.selection.tooltip.mod": "Мод: %s",
 
 	"${mod_id}.editor.items.empty": "Предметы не найдены",
 	"${mod_id}.editor.items.unknown": "Неизвестный предмет",

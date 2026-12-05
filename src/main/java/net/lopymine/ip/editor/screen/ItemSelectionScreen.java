@@ -31,11 +31,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class ItemSelectionScreen extends EditorScreen {
 
-	private static final int BUTTON_WIDTH = 150;
-	private static final int BUTTON_HEIGHT = 20;
-	private static final int OFFSET = 6;
-	private static final int BUTTON_OFFSET = 4;
-
 	private static final int SOURCE_ALL = 0;
 	private static final int SOURCE_INVENTORY = 1;
 	private static final int SOURCE_NAMESPACE = 2;
@@ -142,20 +137,23 @@ public class ItemSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int gridTop = 24 + BUTTON_HEIGHT + OFFSET;
-		int gridBottom = this.height - BUTTON_HEIGHT - OFFSET * 2;
+		int top = EditorStyle.CONTENT_TOP;
+		int gridTop = panelTop(top);
+		int footerTop = this.getFooterTop(1);
+		int gridBottom = footerTop - EditorStyle.SCREEN_OFFSET;
 
-		int gridWidth = ItemGridWidget.widthFor(ItemGridWidget.fitColumns(this.width - OFFSET * 2));
+		int gridWidth = ItemGridWidget.widthFor(ItemGridWidget.fitColumns(this.width - EditorStyle.SCREEN_OFFSET * 2));
 		int gridHeight = ItemGridWidget.heightFor(ItemGridWidget.fitRows(gridBottom - gridTop));
 		int gridX = (this.width - gridWidth) / 2;
 
-		int buttonWidth = Math.min(BUTTON_WIDTH, gridWidth / 4);
+		int buttonWidth = Math.min(EditorStyle.FOOTER_BUTTON_WIDTH, gridWidth / 4);
 		int buttons = 1 + (this.highlightExisting ? 1 : 0) + (this.onlyWithParticles ? 1 : 0);
-		int searchWidth = gridWidth - (buttonWidth + BUTTON_OFFSET) * buttons;
-		int sourceX = gridX + searchWidth + BUTTON_OFFSET;
+		int searchWidth = gridWidth - (buttonWidth + EditorStyle.BUTTON_GAP) * buttons;
+		int sourceX = gridX + searchWidth + EditorStyle.BUTTON_GAP;
+		int extraX = sourceX + buttonWidth + EditorStyle.BUTTON_GAP;
 
 		this.sourceButton = this.addRenderableWidget(Button.builder(this.getSourceText(), (button) -> this.sourceWidget.toggle())
-				.bounds(sourceX, 24, buttonWidth, BUTTON_HEIGHT)
+				.bounds(sourceX, top, buttonWidth, EditorStyle.BUTTON_HEIGHT)
 				.build());
 
 		if (this.highlightExisting) {
@@ -163,7 +161,7 @@ public class ItemSelectionScreen extends EditorScreen {
 				this.showWithParticles = !this.showWithParticles;
 				this.filterButton.setMessage(this.getFilterText());
 				this.updateItems();
-			}).bounds(sourceX + buttonWidth + BUTTON_OFFSET, 24, buttonWidth, BUTTON_HEIGHT).build());
+			}).bounds(extraX, top, buttonWidth, EditorStyle.BUTTON_HEIGHT).build());
 		}
 
 		if (this.onlyWithParticles) {
@@ -171,14 +169,11 @@ public class ItemSelectionScreen extends EditorScreen {
 				this.showFamilies = !this.showFamilies;
 				button.setMessage(this.getFamiliesText());
 				this.updateItems();
-			}).bounds(sourceX + buttonWidth + BUTTON_OFFSET, 24, buttonWidth, BUTTON_HEIGHT).build());
+			}).bounds(extraX, top, buttonWidth, EditorStyle.BUTTON_HEIGHT).build());
 			this.familiesButton.setTooltip(Tooltip.create(InventoryParticles.text("editor.items.families.tooltip")));
 		}
 
-		this.searchWidget = new EditBox(this.font, gridX, 24, searchWidth, BUTTON_HEIGHT, InventoryParticles.text("editor.search"));
-		this.searchWidget.setHint(InventoryParticles.text("editor.search").withStyle(ChatFormatting.WHITE));
-		this.searchWidget.setResponder((value) -> this.updateItems());
-		this.addRenderableWidget(this.searchWidget);
+		this.searchWidget = this.addSearchWidget(gridX, top, searchWidth, this.searchWidget, (value) -> this.updateItems());
 
 		this.gridWidget = new ItemGridWidget(
 				gridX,
@@ -192,22 +187,18 @@ public class ItemSelectionScreen extends EditorScreen {
 		if (this.isMultiSelection()) {
 			this.gridWidget.setMultiSelection(this.selection);
 		}
-		this.gridWidget.setBackgrounds((stack) -> this.isFamilyOnly(stack.getItem()) ? 0xFFC0A040 : 0);
+		this.gridWidget.setBackgrounds((stack) -> this.isFamilyOnly(stack.getItem()) ? EditorStyle.AUTO_PARTICLES_COLOR : 0);
 		this.addRenderableWidget(this.gridWidget);
 
-		int y = gridBottom + OFFSET;
-		this.confirmButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm())
-				.bounds(this.width / 2 - BUTTON_WIDTH - 2, y, BUTTON_WIDTH, BUTTON_HEIGHT)
-				.build());
+		this.confirmButton = this.addCenteredButtonRow(footerTop, EditorStyle.FOOTER_BUTTON_WIDTH,
+				Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm()),
+				Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
+		).get(0);
 		this.updateConfirmButton();
 
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
-				.bounds(this.width / 2 + 2, y, BUTTON_WIDTH, BUTTON_HEIGHT)
-				.build());
-
-		int dropdownY = 24 + BUTTON_HEIGHT;
+		int dropdownY = top + EditorStyle.BUTTON_HEIGHT;
 		this.sourceWidget = new DropdownWidget(sourceX, dropdownY, buttonWidth, 0, this::selectSource);
-		this.sourceWidget.setOptions(this.getSourceLabels(), this.source, this.height - dropdownY - OFFSET);
+		this.sourceWidget.setOptions(this.getSourceLabels(), this.source, this.height - dropdownY - EditorStyle.SCREEN_OFFSET);
 		this.gridWidget.setOverlay(this.sourceWidget);
 
 		this.updateItems();
@@ -492,7 +483,7 @@ public class ItemSelectionScreen extends EditorScreen {
 		boolean blocked = this.sourceWidget.visible && this.sourceWidget.isMouseOver(mouseX, mouseY);
 
 		this.renderScreen(context, blocked ? -1 : mouseX, blocked ? -1 : mouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderTitle(context);
 
 		WidgetUtils.pushAbove(context);
 		WidgetUtils.render(this.sourceWidget, context, mouseX, mouseY, deltaTicks);

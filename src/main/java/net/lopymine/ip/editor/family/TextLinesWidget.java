@@ -1,6 +1,7 @@
 package net.lopymine.ip.editor.family;
 
 import java.util.*;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.nbt.LineListWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -40,6 +41,11 @@ public class TextLinesWidget extends LineListWidget<TextLinesWidget.WrappedLine>
 	}
 
 	@Override
+	protected boolean isHoverHighlighted() {
+		return false;
+	}
+
+	@Override
 	@Nullable
 	protected Component getEmptyText() {
 		return this.emptyText;
@@ -48,7 +54,7 @@ public class TextLinesWidget extends LineListWidget<TextLinesWidget.WrappedLine>
 	@Override
 	protected void renderLine(GuiGraphicsExtractor context, Font font, WrappedLine line, int x, int y, int width, boolean hovered) {
 		int indentWidth = 10;
-		context.text(font, line.text(), x + line.indent() * indentWidth, y, -1);
+		context.text(font, line.text(), x + line.indent() * indentWidth, y, EditorStyle.TEXT_COLOR);
 	}
 
 	@Override

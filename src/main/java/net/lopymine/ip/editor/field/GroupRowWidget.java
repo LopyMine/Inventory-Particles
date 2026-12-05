@@ -5,10 +5,10 @@ import lombok.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.particle.ParticleHolder;
 import net.lopymine.ip.editor.EditorItems;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.element.texture.ITexture;
 import net.lopymine.ip.renderer.OptimizedDrawer;
-import net.lopymine.ip.utils.ItemStackUtils;
 import net.lopymine.mossylib.extension.DrawContextExtension;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -120,8 +120,7 @@ public class GroupRowWidget extends FieldRowWidget {
 		Font font = Minecraft.getInstance().font;
 		SamplesLayout layout = this.getSamplesLayout(font, samples.size());
 		int textY = this.getY() + 6;
-		int bracketColor = 0xFFAAAAAA;
-		context.text(font, Component.literal("["), layout.start(), textY, bracketColor);
+		context.text(font, Component.literal("["), layout.start(), textY, EditorStyle.DETAIL_COLOR);
 
 		if (layout.arrows()) {
 			boolean hovered = this.isRowSlotHovered(mouseY);
@@ -134,22 +133,16 @@ public class GroupRowWidget extends FieldRowWidget {
 			ItemStack stack = samples.get(layout.offset() + i);
 			int x = layout.getSampleX(i);
 			int y = this.getY() + 1;
-			if (EditorSamples.isActive(this.samplesHolder, stack)) {
-				int activeColor = 0x60FFDD00;
-				context.fill(x, y, x + 18, y + 18, activeColor);
-			} else if (stack == hovered) {
-				int hoverColor = 0x30FFFFFF;
-				context.fill(x, y, x + 18, y + 18, hoverColor);
-			}
+			EditorStyle.drawSlot(context, x, y, 18, EditorSamples.isActive(this.samplesHolder, stack), stack == hovered);
 			context.item(stack, x + 1, y + 1);
 		}
 
-		context.text(font, Component.literal("]"), layout.endX() + 2, textY, bracketColor);
+		context.text(font, Component.literal("]"), layout.endX() + 2, textY, EditorStyle.DETAIL_COLOR);
 	}
 
 	private void extractArrow(GuiGraphicsExtractor context, Font font, String arrow, int x, int y, boolean enabled, boolean hovered) {
 		int arrowWidth = 9;
-		int color = !enabled ? 0xFF555555 : hovered ? 0xFFFFFFFF : 0xFFE0E0E0;
+		int color = !enabled ? EditorStyle.DISABLED_COLOR : hovered ? EditorStyle.TEXT_COLOR : EditorStyle.INPUT_TEXT_COLOR;
 		context.text(font, Component.literal(arrow), x + (arrowWidth - font.width(arrow)) / 2, y, color);
 	}
 

@@ -3,10 +3,9 @@ package net.lopymine.ip.editor.screen;
 import java.util.*;
 import java.util.function.Consumer;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.*;
-import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.utils.ScreenUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.*;
@@ -34,36 +33,22 @@ public class ChoiceScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
-		int buttonHeight = 20;
-		int offset = 6;
-		int border = 2;
-		int entryHeight = 14;
 		int maxWidth = 260;
-		int contentTop = 22;
-
-		int width = Math.min(maxWidth, this.width - offset * 2);
+		int entryHeight = 14;
+		int width = Math.min(maxWidth, this.width - EditorStyle.SCREEN_OFFSET * 2);
 		int x = (this.width - width) / 2;
-		int contentBottom = this.height - buttonHeight - offset * 2;
+		int top = EditorStyle.CONTENT_TOP;
+		int footerTop = this.getFooterTop(1);
 
-		String query = this.searchWidget == null ? "" : this.searchWidget.getValue();
-		this.searchWidget = new EditBox(this.font, x, contentTop, width, buttonHeight, InventoryParticles.text("editor.search"));
-		this.searchWidget.setHint(InventoryParticles.text("editor.search").withStyle(ChatFormatting.WHITE));
-		this.searchWidget.setValue(query);
-		this.searchWidget.setResponder((ignored) -> this.updateEntries());
-		this.addRenderableWidget(this.searchWidget);
+		this.searchWidget = this.addSearchWidget(x, top, width, this.searchWidget, (ignored) -> this.updateEntries());
 
-		int listTop = contentTop + buttonHeight + 2;
-		this.listWidget = new OptionsListWidget(this.minecraft, x + border, listTop + border, width - border * 2, contentBottom - listTop - border * 2, entryHeight);
-		this.addRenderableWidget(this.listWidget);
+		int listTop = panelTop(top);
+		this.listWidget = this.addRenderableWidget(new OptionsListWidget(this.minecraft, x, listTop, width, footerTop - EditorStyle.SCREEN_OFFSET - listTop, entryHeight));
 
-		int buttonY = contentBottom + offset;
-		int buttonWidth = width / 2 - 2;
-		this.confirmButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.continue"), (ignored) -> this.confirm())
-				.bounds(x, buttonY, buttonWidth, buttonHeight)
-				.build());
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (ignored) -> this.onClose())
-				.bounds(x + buttonWidth + 4, buttonY, buttonWidth, buttonHeight)
-				.build());
+		this.confirmButton = this.addButtonRow(x, footerTop, width,
+				Button.builder(InventoryParticles.text("editor.continue"), (ignored) -> this.confirm()),
+				Button.builder(CommonComponents.GUI_BACK, (ignored) -> this.onClose())
+		).get(0);
 
 		this.updateEntries();
 		this.addReturnToGameButton();
@@ -90,21 +75,13 @@ public class ChoiceScreen extends EditorScreen {
 
 	@Override
 	protected void renderPanels(GuiGraphicsExtractor context) {
-		int border = 2;
-		BackgroundRenderer.drawTransparencyBackground(
-				context,
-				this.listWidget.getX() - border,
-				this.listWidget.getY() - border,
-				this.listWidget.getWidth() + border * 2,
-				this.listWidget.getHeight() + border * 2,
-				true
-		);
+		this.listWidget.renderPanel(context);
 	}
 
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
-		context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+		this.renderTitle(context);
 	}
 
 	@Override
@@ -112,29 +89,11 @@ public class ChoiceScreen extends EditorScreen {
 		ScreenUtils.set(this.parent);
 	}
 
-	private class OptionsListWidget extends EditorList<OptionEntry> {
+	private class OptionsListWidget extends EditorPanelList<OptionEntry> {
 
 		public OptionsListWidget(Minecraft minecraft, int x, int y, int width, int height, int entryHeight) {
 			super(minecraft, x, y, width, height, entryHeight);
-			this.disableChrome();
 		}
-
-		@Override
-		public int getRowWidth() {
-			return this.width - 30;
-		}
-
-		//? if >=1.21.1 {
-		@Override
-		protected void extractListBackground(GuiGraphicsExtractor context) {
-
-		}
-
-		@Override
-		protected void extractListSeparators(GuiGraphicsExtractor context) {
-
-		}
-		//?}
 
 		public void setOptions(List<String> options) {
 			this.clearEntries();
@@ -162,7 +121,7 @@ public class ChoiceScreen extends EditorScreen {
 		protected void renderEntry(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
 			Font font = ChoiceScreen.this.font;
 			int y = this.getContentY() + (this.getContentHeight() - font.lineHeight) / 2 + 1;
-			context.text(font, font.plainSubstrByWidth(this.option, this.getContentRight() - this.getContentX()), this.getContentX() + 2, y, -1);
+			context.text(font, font.plainSubstrByWidth(this.option, this.getContentRight() - this.getContentX()), this.getContentX() + 2, y, EditorStyle.TEXT_COLOR);
 		}
 
 		@Override

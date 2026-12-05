@@ -1,8 +1,8 @@
 package net.lopymine.ip.editor.field;
 
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import org.jetbrains.annotations.Nullable;
-
 public class EmptyRowWidget extends FieldRowWidget {
 
 	public EmptyRowWidget(int indent, @Nullable GroupRowWidget group) {
@@ -11,7 +11,7 @@ public class EmptyRowWidget extends FieldRowWidget {
 
 	@Override
 	protected int getTextColor() {
-		return INHERITED_COLOR;
+		return EditorStyle.SECONDARY_TEXT_COLOR;
 	}
 
 	@Override

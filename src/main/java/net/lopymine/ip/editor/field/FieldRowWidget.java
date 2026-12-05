@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.EditorTooltips;
 import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.*;
@@ -22,11 +23,6 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 	public static final int ACTION_SIZE = 14;
 	public static final int LABEL_GAP = 8;
 	public static final int MIN_VALUE_WIDTH = 120;
-	public static final int LABEL_COLOR = -1;
-	public static final int INHERITED_COLOR = -6250336;
-	public static final int HOVER_COLOR = 0x20FFFFFF;
-	public static final int TEXT_COLOR = 0xFFE0E0E0;
-	public static final int INVALID_TEXT_COLOR = 0xFFFF5555;
 
 	private static final int[] DEPTH_COLORS = {
 			0xFF7FB3FF,
@@ -166,7 +162,7 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 	}
 
 	protected int getTextColor() {
-		return this.isDisabled() ? INHERITED_COLOR : LABEL_COLOR;
+		return this.isDisabled() ? EditorStyle.SECONDARY_TEXT_COLOR : EditorStyle.TEXT_COLOR;
 	}
 
 	public boolean isDisabled() {
@@ -231,7 +227,7 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 		if (!this.isRowHovered(mouseX, mouseY)) {
 			return;
 		}
-		context.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), HOVER_COLOR);
+		context.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), EditorStyle.ROW_HOVER_COLOR);
 	}
 
 	protected void extractSubWidgets(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
