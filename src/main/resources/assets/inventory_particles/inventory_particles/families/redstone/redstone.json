@@ -11,7 +11,10 @@
 			"copy_visual_from": "redstone/redstone",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [1, 2],
 				"spawn_frequency": [1, 4],

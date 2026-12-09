@@ -11,7 +11,10 @@
 			"copy_visual_from": "vanilla/sculk/sculk_soul",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 2],
 				"spawn_frequency": [10, 40],
@@ -25,7 +28,10 @@
 			"copy_visual_from": "vanilla/sculk/sculk_charge",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 2],
 				"spawn_frequency": [10, 40],

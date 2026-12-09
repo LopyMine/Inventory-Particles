@@ -34,7 +34,7 @@
     },
 	"breaks": {
 		"particle_effects": "<1.7.0",
-		"inventory_interactions": "<2.3.0"
+		"inventory_interactions": "<2.4.0"
 	},
 	"accessWidener": "${fabric_trick_accesswidener_id}",
 	"mixins": [

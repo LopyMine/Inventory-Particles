@@ -13,7 +13,10 @@
 			"copy_visual_from": "vanilla/generic/ender",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 1],
 				"spawn_frequency": [1, 5],

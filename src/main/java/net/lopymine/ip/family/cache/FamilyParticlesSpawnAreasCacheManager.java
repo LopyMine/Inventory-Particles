@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 public class FamilyParticlesSpawnAreasCacheManager {
 
 	private static final int MAGIC = 0x49505058; // "IPPX"
-	private static final int VERSION = 2;
+	private static final int VERSION = 3;
 
 	private static final Map<String, Map<String, List<ParticleSpawnPos>>> NAMESPACE_PIXELS = new ConcurrentHashMap<>();
 	private static final Map<String, Object> NAMESPACE_WRITE_LOCKS = new ConcurrentHashMap<>();

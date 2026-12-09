@@ -70,6 +70,7 @@ repositories {
 stonecutter {
 	replacements.string(current.parsed >= "1.21.11") {
 		replace("TagKey::location", "TagKey::location")
+		replace("tag.key().location()", "tag.key().location()")
 	}
 }
 

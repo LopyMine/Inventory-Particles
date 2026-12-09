@@ -29,6 +29,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.*;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
 
@@ -114,7 +115,7 @@ public class FamilyEditorScreen extends EditorScreen {
 				.build());
 		this.withTooltip(this.pathButton, () -> EditorTooltips.of(
 				InventoryParticles.text(this.edited.isOverride() ? "editor.family.name.override.tooltip" : "editor.family.name.tooltip"),
-				Component.literal(this.edited.getPackRelativePath())
+				Component.literal(this.edited.getPackRelativePath()).withStyle(ChatFormatting.GRAY)
 		));
 
 		FieldsPanelWidget previousPanel = this.panelWidget;
@@ -431,10 +432,10 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.templatesGeneration = this.preview.getGeneration();
 		this.templatesState = state;
 		if (this.preview.isRecolorDisabled()) {
-			this.templatesWidget.setEntries(List.of(), InventoryParticles.text("editor.family.preview.recolor_disabled"), this.preview::getItemColor);
+			this.templatesWidget.setEntries(List.of(), InventoryParticles.text("editor.family.preview.recolor_disabled"), this.preview::getPaletteTint);
 			return;
 		}
-		this.templatesWidget.setEntries(this.preview.getTemplates(), InventoryParticles.text("editor.family.preview.no_templates"), this.preview::getItemColor);
+		this.templatesWidget.setEntries(this.preview.getTemplates(), InventoryParticles.text("editor.family.preview.no_templates"), this.preview::getPaletteTint);
 	}
 
 	private void renderLive(GuiGraphicsExtractor context, State state) {
@@ -487,7 +488,7 @@ public class FamilyEditorScreen extends EditorScreen {
 		int size = available >= imageSize ? available / imageSize * imageSize : available;
 		int left = x + (width - size) / 2;
 		int upper = top + (y + height - top - size) / 2;
-		EditorStyle.drawTexture(context, texture, left, upper, size, size, this.preview.getItemColor());
+		DrawUtils.drawTexture(context, texture, left, upper, 0, 0, size, size, size, size);
 
 		if (mask == null) {
 			return;

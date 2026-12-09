@@ -14,7 +14,10 @@
 			"copy_visual_from": "vanilla/flame/soul_fire_flame",
 
 			"basic_holder": {
-				"spawn_area": "torch_flame.png",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "torch_flame.png"
+				},
 
 				"spawn_count": [0, 2],
 				"spawn_frequency": [10, 40],

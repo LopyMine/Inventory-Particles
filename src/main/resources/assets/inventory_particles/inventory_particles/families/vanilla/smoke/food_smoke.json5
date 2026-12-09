@@ -28,7 +28,7 @@
 			"copy_visual_from": "vanilla/big_smoke/food_smoke",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": "#dynamic",
 
 				"spawn_count": [0, 1],
 				"spawn_frequency": [10, 40],

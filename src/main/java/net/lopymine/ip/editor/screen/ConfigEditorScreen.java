@@ -26,6 +26,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.*;
 import net.minecraft.util.*;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -97,7 +98,7 @@ public class ConfigEditorScreen extends EditorScreen {
 				.build());
 		this.withTooltip(this.pathButton, () -> EditorTooltips.of(
 				InventoryParticles.text("editor.config.name.tooltip"),
-				Component.literal(this.edited.getPackRelativePath())
+				Component.literal(this.edited.getPackRelativePath()).withStyle(ChatFormatting.GRAY)
 		));
 
 		this.modeButton = null;

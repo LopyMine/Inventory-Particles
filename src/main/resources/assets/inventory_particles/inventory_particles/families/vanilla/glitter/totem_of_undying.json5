@@ -11,7 +11,7 @@
 			"copy_visual_from": "vanilla/glitter/totem_of_undying",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": "#dynamic",
 
 				"spawn_count": [0, 2],
 				"spawn_frequency": [10, 20],

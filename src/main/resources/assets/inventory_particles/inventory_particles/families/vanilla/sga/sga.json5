@@ -17,7 +17,7 @@
 			"copy_visual_from": "vanilla/sga/sga",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": "#dynamic",
 
 				"spawn_count": [0, 2],
 				"spawn_frequency": [1, 5],

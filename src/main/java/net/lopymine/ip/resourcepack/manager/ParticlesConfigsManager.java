@@ -27,7 +27,7 @@ import net.lopymine.ip.family.generation.*;
 import net.lopymine.ip.family.generation.batch.*;
 import net.lopymine.ip.t2o.*;
 import net.lopymine.ip.utils.*;
-import net.lopymine.ip.utils.iac.RenderedItemImage;
+import net.lopymine.ip.utils.iac.*;
 import net.lopymine.mossylib.logger.MossyLogger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.*;
@@ -270,17 +270,17 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 			if (resolved == null) {
 				continue;
 			}
+			if (particle.getBasicHolder().getSpawnArea().containsAuto() && FamilyParticlesSpawnAreasCacheManager.load(getAutoAreaKey(itemId, i)) == null) {
+				needsItem = true;
+			}
 			PaletteTextures palette = getGeneratingPalette(resolved);
-			if (palette != null) {
-				BucketItem particleBucket = ItemRenderingManager.resolveBucket(item, palette.getPaletteFrom());
-				if (particleBucket != null) {
-					bucket = particleBucket;
-				} else if (!hasCachedTextures(cachedTextures, itemId, palette)) {
-					needsItem = true;
-				}
+			if (palette == null) {
 				continue;
 			}
-			if (particle.getBasicHolder().getSpawnArea().containsAuto() && FamilyParticlesSpawnAreasCacheManager.load(getAutoAreaKey(itemId, i)) == null) {
+			BucketItem particleBucket = ItemRenderingManager.resolveBucket(item, palette.getPaletteFrom());
+			if (particleBucket != null) {
+				bucket = particleBucket;
+			} else if (!hasCachedTextures(cachedTextures, itemId, palette)) {
 				needsItem = true;
 			}
 		}
@@ -450,7 +450,8 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 			return new ParticleSpawnArea(cached.toArray(IParticleSpawnPos[]::new));
 		}
 
-		RenderedItemImage source = image != null ? image : cache.getImages().get(item, PaletteSource.ITEM);
+		boolean fluid = image instanceof RenderedFluidImage;
+		RenderedItemImage source = image != null && !fluid ? image : cache.getImages().get(item, PaletteSource.ITEM);
 		if (source == null) {
 			source = ItemRenderingManager.renderItemImage(item, itemId, PaletteSource.ITEM, FAMILY_CELL_SIZE);
 		}
@@ -458,7 +459,11 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 			return ParticleSpawnArea.EMPTY;
 		}
 
-		List<ParticleSpawnPos> pixels = FamilySpawnAreas.read(source.getImage(), key, colors != null ? colors : FamilySpawnAreas.getAverageColors(textures));
+		List<Integer> areaColors = colors != null ? colors : FamilySpawnAreas.getAverageColors(textures);
+		if (fluid) {
+			areaColors = areaColors.stream().map(image::getColor).toList();
+		}
+		List<ParticleSpawnPos> pixels = FamilySpawnAreas.read(source.getImage(), key, areaColors);
 		FamilyParticlesSpawnAreasCacheManager.add(key, pixels);
 		return new ParticleSpawnArea(pixels.toArray(IParticleSpawnPos[]::new));
 	}

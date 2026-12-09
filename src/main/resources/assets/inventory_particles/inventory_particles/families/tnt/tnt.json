@@ -11,7 +11,10 @@
 			"copy_visual_from": "dust/gunpowder_dust",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [2, 4],
 				"spawn_frequency": [10, 20],
@@ -23,7 +26,10 @@
 			"copy_visual_from": "vanilla/generic/sand/sand_sand",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 1],
 				"spawn_frequency": [10, 40],
@@ -41,7 +47,10 @@
 			"copy_visual_from": "vanilla/generic/sand/sand_sand_additional_small",
 
 			"basic_holder": {
-				"spawn_area": "standard",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 1],
 				"spawn_frequency": [10, 40],

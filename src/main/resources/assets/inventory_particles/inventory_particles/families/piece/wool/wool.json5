@@ -35,7 +35,10 @@
 			},
 
 			"basic_holder": {
-				"spawn_area": "#auto",
+				"spawn_area": {
+					"area": "#auto",
+					"fallback": "#dynamic"
+				},
 
 				"spawn_count": [0, 3],
 				"spawn_frequency": [10, 40],

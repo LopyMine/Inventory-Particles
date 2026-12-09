@@ -25,7 +25,7 @@ public class CycleRowWidget extends FieldRowWidget {
 				.bounds(0, 0, 100, 16)
 				.build();
 
-		this.setTooltip(this.button, this::getTooltip);
+		this.setTooltip(this.button, this::getCycleTooltip);
 		this.addWidget(this.button);
 	}
 
@@ -41,7 +41,7 @@ public class CycleRowWidget extends FieldRowWidget {
 		return this.options.get(Math.min(this.index, this.options.size() - 1));
 	}
 
-	private List<Component> getTooltip() {
+	private List<Component> getCycleTooltip() {
 		Option current = this.getCurrent();
 		List<Component> tooltip = new ArrayList<>();
 		if (current.description() != null) {

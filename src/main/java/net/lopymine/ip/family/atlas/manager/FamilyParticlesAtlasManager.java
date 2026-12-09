@@ -131,7 +131,11 @@ public class FamilyParticlesAtlasManager {
 			try {
 				this.atlas.upload(result);
 			} catch (Exception e) {
-				InventoryParticles.LOGGER.warn("Failed to upload sprites into atlas:", e);
+				InventoryParticles.LOGGER.warn("Failed to upload sprites into atlas \"{}\":", this.atlas.location(), e);
+				this.atlas.close();
+				this.atlasSprites.forEach(AtlasSprite::markUploaded);
+				this.manager.getStitchHooksManager().runAllHooks(false);
+				return;
 			}
 			this.atlasSprites.forEach(AtlasSprite::markUploaded);
 			this.manager.setAtlas(this.atlas);

@@ -157,8 +157,8 @@ public class ParticlesPackSelectionScreen extends EditorScreen {
 			MutableComponent title = this.info.title().copy();
 			Component description = this.getDescription();
 			if (legacy) {
-				title = title.withColor(LEGACY_COLOR & 0xFFFFFF);
-				description = description.copy().withColor(LEGACY_COLOR & 0xFFFFFF);
+				title = title.withStyle((style) -> style.withColor(LEGACY_COLOR & 0xFFFFFF));
+				description = description.copy().withStyle((style) -> style.withColor(LEGACY_COLOR & 0xFFFFFF));
 			} else if (this.info.enabled()) {
 				title = title.withStyle(ChatFormatting.GREEN);
 			}
