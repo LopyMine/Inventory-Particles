@@ -281,6 +281,50 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:calcite_stairs",
+			"spawn_area": "stairs.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#D7D7D7", "#F7F7F7"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:calcite_slab",
+			"spawn_area": "slab.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#D7D7D7", "#F7F7F7"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:calcite_wall",
+			"spawn_area": "wall.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#D7D7D7", "#F7F7F7"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		{
 			"item": "minecraft:skeleton_skull",
 			"spawn_area": "head.png",

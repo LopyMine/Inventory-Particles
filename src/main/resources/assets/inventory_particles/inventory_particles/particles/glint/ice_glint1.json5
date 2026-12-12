@@ -27,6 +27,18 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:brittle_ice",
+			"spawn_area": "block.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		{
 			"item": "minecraft:packed_ice",
 			"spawn_area": "block.png",
@@ -37,6 +49,58 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:chiseled_packed_ice",
+			"spawn_area": "block.png",
+			"spawn_count": [0, 3],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:packed_ice_bricks",
+			"spawn_area": "block.png",
+			"spawn_count": [0, 3],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:packed_ice_brick_stairs",
+			"spawn_area": "stairs.png",
+			"spawn_count": [0, 3],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:packed_ice_brick_slab",
+			"spawn_area": "slab.png",
+			"spawn_count": [0, 3],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:packed_ice_brick_wall",
+			"spawn_area": "wall.png",
+			"spawn_count": [0, 3],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		{
 			"item": "minecraft:blue_ice",
 			"spawn_area": "block.png",
@@ -47,6 +111,48 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:ice_ball",
+			"spawn_area": "ice_ball_glint.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:ice_crystal",
+			"spawn_area": "ice_crystal_glint.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:icicle",
+			"spawn_area": "icicle_glint.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:music_disc_flurry",
+			"spawn_area": "music_disc_flurry_glint.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [20, 40],
+			"speed_coefficient": 0.1,
+			"color": "",
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		
 		
 		

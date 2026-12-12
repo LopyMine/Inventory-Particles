@@ -223,6 +223,22 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:music_disc_flurry",
+			"spawn_area": "music_disc_flurry_note.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.15,
+			"color": [
+				"#D8E6FF",
+				"#7CA5F4",
+				"#6462D1"
+			],
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		
 		
 		

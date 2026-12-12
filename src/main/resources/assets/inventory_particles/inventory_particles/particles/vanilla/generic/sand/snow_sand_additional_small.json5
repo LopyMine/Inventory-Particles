@@ -133,6 +133,22 @@
 			"nbt_conditions": []
 		},
 		//?}
+		//? if >=26.4 {
+		{
+			"item": "minecraft:frostbite_spawn_egg",
+			"spawn_area": "frostbite_spawn_egg_sand.png",
+			"spawn_count": [0, 2],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#CDDADA", "#EDFAFA"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		
 		
 		
@@ -180,6 +196,64 @@
 			"nbt_conditions_match": "any",
 			"nbt_conditions": []
 		},
+		//? if >=26.4 {
+		{
+			"item": "minecraft:snow_bricks",
+			"spawn_area": "block.png",
+			"spawn_count": [0, 4],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#CDDADA", "#EDFAFA"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:snow_brick_stairs",
+			"spawn_area": "stairs.png",
+			"spawn_count": [0, 4],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#CDDADA", "#EDFAFA"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:snow_brick_slab",
+			"spawn_area": "slab.png",
+			"spawn_count": [0, 4],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#CDDADA", "#EDFAFA"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		{
+			"item": "minecraft:snow_brick_wall",
+			"spawn_area": "wall.png",
+			"spawn_count": [0, 4],
+			"spawn_frequency": [10, 40],
+			"speed_coefficient": 0.1,
+			"color": {
+				"mode": "gradient_random_static",
+				"values": ["#CDDADA", "#EDFAFA"],
+				"speed": 5.0
+			},
+			"nbt_conditions_match": "any",
+			"nbt_conditions": []
+		},
+		//?}
 		{
 			"item": "minecraft:powder_snow_bucket",
 			"spawn_area": "powder_snow_bucket_sand.png",
