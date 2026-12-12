@@ -10,7 +10,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/vanilla/generic/sand/sand",
+			"copy_visual_from": "vanilla/generic/sand/sand_sand",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [
@@ -45,7 +45,7 @@
 			}
 		},
 		{
-			"copy_visual_from": "family/vanilla/generic/sand/sand_additional_small",
+			"copy_visual_from": "vanilla/generic/sand/sand_sand_additional_small",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

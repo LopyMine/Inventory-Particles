@@ -22,7 +22,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/leaves/leaves",
+			"copy_visual_from": "leaves/grass_leaves",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

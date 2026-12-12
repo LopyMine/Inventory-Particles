@@ -55,7 +55,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/piece/food/food",
+			"copy_visual_from": "piece/food/apple_piece",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

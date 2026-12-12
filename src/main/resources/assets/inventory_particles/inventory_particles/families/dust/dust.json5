@@ -17,7 +17,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/dust/dust",
+			"copy_visual_from": "dust/color_dust/color_dust",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

@@ -82,7 +82,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/glint/glint",
+			"copy_visual_from": "glint/color_glint/white_glint0",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [
@@ -114,7 +114,7 @@
 			}
 		},
 		{
-			"copy_visual_from": "family/glint/glint",
+			"copy_visual_from": "glint/color_glint/white_glint1",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

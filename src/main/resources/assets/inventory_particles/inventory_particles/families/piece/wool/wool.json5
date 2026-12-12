@@ -18,7 +18,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/piece/wool/wool",
+			"copy_visual_from": "piece/blocks/wool/white_wool_piece",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [

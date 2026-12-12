@@ -13,7 +13,7 @@
 
 	"particles": [
 		{
-			"copy_visual_from": "family/drip/fluid",
+			"copy_visual_from": "drip/water_drip",
 			"textures": {
 				"type": "generate_from_palette",
 				"templates": [
