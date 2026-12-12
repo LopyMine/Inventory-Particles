@@ -63,8 +63,13 @@ public class NumberScrollWidget extends AbstractWidget {
 		this.box.setValue(FieldValues.toText(this.access.type(), value));
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		DrawUtils.drawTexture(context, TEXTURE, this.getX(), this.getY(), 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
 	}
 

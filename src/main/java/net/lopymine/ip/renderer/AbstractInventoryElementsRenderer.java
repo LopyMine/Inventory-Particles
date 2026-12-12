@@ -1,5 +1,6 @@
 package net.lopymine.ip.renderer;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.*;
 import lombok.*;
 import net.lopymine.ip.config.InventoryParticlesConfig;
@@ -122,7 +123,7 @@ public abstract class AbstractInventoryElementsRenderer<E extends IInventoryElem
 	}
 
 	public void mouseClicked(int button) {
-		if (button != 1) {
+		if (button != InputConstants.MOUSE_BUTTON_RIGHT) {
 			return;
 		}
 
@@ -147,7 +148,11 @@ public abstract class AbstractInventoryElementsRenderer<E extends IInventoryElem
 	}
 
 	protected void playClickSound() {
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+		//? if >=26.4 {
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+		//?} else {
+		/*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+		*///?}
 	}
 
 	public void updateElementsPositions(double xCoefficient, double yCoefficient) {

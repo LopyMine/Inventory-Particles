@@ -13,6 +13,8 @@ import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.level.Level;
+import java.util.List;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -51,15 +53,25 @@ public abstract class ScreenHandlerMixin {
 			if (!(currentScreen instanceof AbstractContainerScreen<?> handledScreen)) {
 				return;
 			}
-			var slots = handledScreen.getMenu().slots;
-			if (slotIndex >= slots.size()) {
+			Slot slot = inventoryParticles$findScreenSlot(handledScreen.getMenu().slots, this.slots.get(slotIndex));
+			if (slot == null) {
 				return;
 			}
-			Slot slot = slots.get(slotIndex);
 			ItemStack stack = isTake || isPut ? this.getCarried() : slot.getItem();
 
 			InventoryParticlesRenderer.getInstance().onGuiAction(slot, stack, handledScreen.leftPos, handledScreen.topPos);
 		}
+	}
+
+	@Unique
+	@Nullable
+	private static Slot inventoryParticles$findScreenSlot(List<Slot> screenSlots, Slot clicked) {
+		for (Slot slot : screenSlots) {
+			if (slot == clicked || slot instanceof CreativeSlotWrapperAccessor wrapper && wrapper.inventoryParticles$getTarget() == clicked) {
+				return slot;
+			}
+		}
+		return null;
 	}
 
 }

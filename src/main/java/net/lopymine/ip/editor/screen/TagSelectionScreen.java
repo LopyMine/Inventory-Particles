@@ -222,6 +222,17 @@ public class TagSelectionScreen extends EditorScreen {
 
 	private class TagEntry extends EditorListEntry<TagEntry> {
 
+		@Override
+		protected Object getClickKey() {
+			return this.tag;
+		}
+
+		@Override
+		protected void onDoubleClicked() {
+			TagSelectionScreen.this.listWidget.setSelected(this);
+			TagSelectionScreen.this.confirm();
+		}
+
 		private final Identifier tag;
 
 		public TagEntry(Identifier tag) {

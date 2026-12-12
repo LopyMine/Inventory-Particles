@@ -2,10 +2,7 @@ package net.lopymine.ip.editor.field;
 
 import java.lang.reflect.Field;
 import java.util.*;
-import net.lopymine.ip.config.misc.CachedItem;
-import net.lopymine.ip.config.particle.ParticleHolder;
 import net.lopymine.ip.element.predicate.nbt.NbtNode;
-import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 public class FieldPath {
@@ -34,18 +31,9 @@ public class FieldPath {
 		if (elements.size() < 2) {
 			return;
 		}
-		if (elements.get(0) instanceof ParticleHolder) {
-			elements.sort(Comparator.comparing((element) -> getHolderOrder((ParticleHolder) element)));
-			return;
-		}
 		if (elements.get(0) instanceof NbtNode) {
 			elements.sort(Comparator.comparing((element) -> getNodeOrder((NbtNode) element)));
 		}
-	}
-
-	private static String getHolderOrder(ParticleHolder holder) {
-		String item = holder.getItemOrTag().map(CachedItem::getId, Identifier::toString).toString();
-		return "%s/%s".formatted(item, holder.getName());
 	}
 
 	private static String getNodeOrder(NbtNode node) {

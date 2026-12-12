@@ -137,6 +137,17 @@ public class ParticlesPackSelectionScreen extends EditorScreen {
 
 	private class PackEntryWidget extends EditorListEntry<PackEntryWidget> {
 
+		@Override
+		protected Object getClickKey() {
+			return this.info.packId();
+		}
+
+		@Override
+		protected void onDoubleClicked() {
+			ParticlesPackSelectionScreen.this.listWidget.setSelected(this);
+			ParticlesPackSelectionScreen.this.edit();
+		}
+
 		private ParticlesPackInfo info;
 
 		public PackEntryWidget(ParticlesPackInfo info) {

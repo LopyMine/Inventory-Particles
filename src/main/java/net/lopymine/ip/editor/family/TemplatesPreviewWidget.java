@@ -6,6 +6,7 @@ import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.family.FamilyPreview.TemplatePair;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.utils.DrawUtils;
 import net.minecraft.ChatFormatting;
@@ -63,8 +64,16 @@ public class TemplatesPreviewWidget extends EditorScrollArea {
 		return rows * CELL_HEIGHT + PADDING * 2;
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		Font font = Minecraft.getInstance().font;
 		if (this.entries.isEmpty()) {
 			if (this.emptyText != null) {
@@ -111,7 +120,11 @@ public class TemplatesPreviewWidget extends EditorScrollArea {
 		}
 		context.disableScissor();
 
-		this.extractScrollbar(context, mouseX, mouseY);
+		//? if >=26.4 {
+		this.extractScrollbar(context);
+		//?} else {
+		/*this.extractScrollbar(context, mouseX, mouseY);
+		*///?}
 
 		if (hovered != null) {
 			CursorTooltipPositioner.render(context, getTooltip(hovered), mouseX, mouseY);

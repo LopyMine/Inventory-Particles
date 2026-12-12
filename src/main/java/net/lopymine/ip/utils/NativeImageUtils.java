@@ -295,16 +295,9 @@ public class NativeImageUtils {
 	public static NativeImage loadFromResource(Identifier id) {
 		Resource resource = Minecraft.getInstance().getResourceManager().getResource(id).orElse(null);
 		if (resource == null) {
-			AbstractTexture texture = Minecraft.getInstance().getTextureManager().byPath.get(id);
-
-			if (!(texture instanceof DynamicTexture backedTexture)) {
-				InventoryParticles.LOGGER.error("Failed to find texture from TextureManager! Id: \"{}\", Texture Class: \"{}\"", id, texture == null ? "null" : texture.getClass().getSimpleName());
-				return null;
-			}
-
-			NativeImage image = backedTexture.getPixels();
+			NativeImage image = DynamicTextures.getPixels(id);
 			if (image == null) {
-				InventoryParticles.LOGGER.error("Found image in TextureManager, but it's null somehow!? Id: \"{}\"", id);
+				InventoryParticles.LOGGER.error("Failed to find dynamic texture image! Id: \"{}\"", id);
 				return null;
 			}
 

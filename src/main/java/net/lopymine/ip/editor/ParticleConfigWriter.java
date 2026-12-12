@@ -13,11 +13,8 @@ public class ParticleConfigWriter {
 	public static String write(ParticleConfig config, @Nullable Collection<String> keys) {
 		JsonElement json = sanitize(ParticleConfig.CODEC.encodeStart(JsonOps.INSTANCE, config)/*? if >=1.20.5 {*/.getOrThrow()/*?} else {*//*.getOrThrow(false, InventoryParticlesClient.LOGGER::error)*//*?}*/);
 
-		if (json instanceof JsonObject object) {
-			sortHolders(object);
-			if (keys != null) {
-				json = ConfigJsonWriter.keepKeys(object, keys);
-			}
+		if (json instanceof JsonObject object && keys != null) {
+			json = ConfigJsonWriter.keepKeys(object, keys);
 		}
 
 		return ConfigJsonWriter.write(json);
@@ -84,32 +81,5 @@ public class ParticleConfigWriter {
 			return object;
 		}
 		return values;
-	}
-
-	private static void sortHolders(JsonObject config) {
-		if (!(config.get("holders") instanceof JsonArray holders)) {
-			return;
-		}
-
-		List<JsonElement> sorted = new ArrayList<>(holders.asList());
-		sorted.sort(Comparator.comparing(ParticleConfigWriter::getHolderOrder));
-
-		JsonArray array = new JsonArray();
-		sorted.forEach(array::add);
-		config.add("holders", array);
-	}
-
-	private static String getHolderOrder(JsonElement holder) {
-		if (!(holder instanceof JsonObject object)) {
-			return holder.toString();
-		}
-		JsonElement item = object.get("item");
-		JsonElement tag = object.get("tag");
-		JsonElement name = object.get("name");
-		return "%s/%s/%s".formatted(
-				item == null ? "" : item.toString(),
-				tag == null ? "" : tag.toString(),
-				name == null ? "" : name.toString()
-		);
 	}
 }

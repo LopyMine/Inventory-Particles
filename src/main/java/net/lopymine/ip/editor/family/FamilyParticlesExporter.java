@@ -13,6 +13,7 @@ import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.element.texture.*;
 import net.lopymine.ip.extension.NativeImageExtension;
 import net.lopymine.ip.family.*;
+import net.lopymine.ip.utils.DynamicTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.*;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,8 +26,8 @@ public class FamilyParticlesExporter {
 	public static List<ParticleConfig> export(PackEditSession session, Item item, List<FamilyPreview> previews) throws IOException {
 		String namespace = session.getNamespace();
 		String itemPath = BuiltInRegistries.ITEM.getKey(item).getPath();
-		Path texturesFolder = session.getWorkFolder().resolve(ParticlesPackLayout.particleTexturesFolder(namespace));
-		Path areasFolder = session.getWorkFolder().resolve(ParticlesPackLayout.spawnAreasFolder(namespace));
+		Path texturesFolder = session.getPackFolder().resolve(ParticlesPackLayout.particleTexturesFolder(namespace));
+		Path areasFolder = session.getPackFolder().resolve(ParticlesPackLayout.spawnAreasFolder(namespace));
 
 		List<ParticleConfig> configs = new ArrayList<>();
 		for (int i = 0; i < previews.size(); i++) {
@@ -87,11 +88,12 @@ public class FamilyParticlesExporter {
 	}
 
 	private static boolean writeTexture(Identifier id, Path path) throws IOException {
-		if (!(Minecraft.getInstance().getTextureManager().getTexture(id) instanceof DynamicTexture texture) || texture.getPixels() == null) {
+		NativeImage pixels = DynamicTextures.getPixels(id);
+		if (pixels == null) {
 			return false;
 		}
 		Files.createDirectories(path.getParent());
-		texture.getPixels().writeToFile(path);
+		pixels.writeToFile(path);
 		return true;
 	}
 

@@ -1,9 +1,8 @@
 package net.lopymine.ip.editor.widget;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.mossylib.utils.DrawUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -11,27 +10,35 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 //? if >=1.21.11 {
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-public class ReturnToGameButton extends AbstractWidget {
+public class EditorIconButton extends AbstractWidget {
 
-	private static final Identifier TEXTURE = InventoryParticles.id("textures/gui/editor/return_to_game.png");
-	private static final Identifier HOVERED_TEXTURE = InventoryParticles.id("textures/gui/editor/return_to_game_hovered.png");
-
+	private final Identifier texture;
+	private final Identifier hoveredTexture;
 	private final Runnable action;
 
-	public ReturnToGameButton(int x, int y, int size, Runnable action) {
-		super(x, y, size, size, InventoryParticles.text("editor.return_to_game.title"));
+	public EditorIconButton(int x, int y, int size, Identifier texture, Identifier hoveredTexture, Component title, Component tooltip, Runnable action) {
+		super(x, y, size, size, title);
+		this.texture = texture;
+		this.hoveredTexture = hoveredTexture;
 		this.action = action;
-		this.setTooltip(Tooltip.create(InventoryParticles.text("editor.return_to_game.title").withStyle(ChatFormatting.WHITE)
-				.append("\n")
-				.append(InventoryParticles.text("editor.return_to_game.description").withStyle(ChatFormatting.GRAY))));
+		this.setTooltip(Tooltip.create(tooltip));
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		int size = this.getWidth();
-		DrawUtils.drawTexture(context, this.isHovered() ? HOVERED_TEXTURE : TEXTURE, this.getX(), this.getY(), 0, 0, size, size, size, size);
+		DrawUtils.drawTexture(context, this.isHovered() ? this.hoveredTexture : this.texture, this.getX(), this.getY(), 0, 0, size, size, size, size);
 	}
 
 	//? if >=1.21.11 {

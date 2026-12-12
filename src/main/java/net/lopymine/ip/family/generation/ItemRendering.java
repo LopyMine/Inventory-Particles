@@ -161,7 +161,9 @@ public class ItemRendering {
 
 		ItemRendering.renderItemStacks(itemStacks, columns, cellSize, target.height/*? if >=26.3 {*/, colorView, depthView/*?}*/);
 
-		RenderSystem.disableScissorForRenderTypeDraws();
+		//? if <26.4 {
+		/*RenderSystem.disableScissorForRenderTypeDraws();
+		*///?}
 		RenderSystem.getModelViewStack().set(oldModelViewMatrix);
 		//? if <26.3 {
 		/*RenderSystem.outputColorTextureOverride = oldOutputColor;
@@ -210,18 +212,28 @@ public class ItemRendering {
 			);
 			poseStack.scale(cellUnits, -cellUnits, cellUnits);
 
-			RenderSystem.enableScissorForRenderTypeDraws(left, targetHeight - bottom, cellSize, cellSize);
+			//? if <26.4 {
+			/*RenderSystem.enableScissorForRenderTypeDraws(left, targetHeight - bottom, cellSize, cellSize);
+			*///?}
 
 			renderState.submit(poseStack, storage, 15728880, OverlayTexture.NO_OVERLAY, 0);
-			//? if >=26.3 {
+			//? if >=26.4 {
 			try (
+					FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
+					RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Inventory Particles Item Renderer", RenderPassLayouts.COLOR_DEPTH, colorView, Optional.empty(), depthView, OptionalDouble.empty(), new RenderPass.RenderArea(left, targetHeight - bottom, cellSize, cellSize))
+			) {
+				RenderSystem.bindDefaultUniforms(renderPass);
+				FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
+			}
+			//?} elif >=26.3 {
+			/*try (
 					FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
 					RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Inventory Particles Item Renderer", colorView, Optional.empty(), depthView, OptionalDouble.empty())
 			) {
 				RenderSystem.bindDefaultUniforms(renderPass);
 				FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
 			}
-			//?} else {
+			*///?} else {
 			/*dispatcher.renderAllFeatures(storage);
 			*///?}
 

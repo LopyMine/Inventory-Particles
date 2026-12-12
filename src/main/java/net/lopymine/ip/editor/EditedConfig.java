@@ -19,6 +19,8 @@ public class EditedConfig implements EditedSource {
 	private final ParticleConfig config;
 
 	private String path;
+	@Nullable
+	private String ownNamespace;
 	private BindingMode mode = BindingMode.LINK;
 
 	@Nullable
@@ -32,6 +34,8 @@ public class EditedConfig implements EditedSource {
 	private final Set<ParticleHolder> parentHolders = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	private boolean dirty;
+	@Nullable
+	private FileStamp stamp;
 
 	private EditedConfig(PackEditSession session, ParticleConfig config, String path, @Nullable EditorConfigEntry parent, @Nullable ParticleConfig parentConfig) {
 		this.session = session;
@@ -45,11 +49,13 @@ public class EditedConfig implements EditedSource {
 		EditedConfig edited = new EditedConfig(session, config, path, null, null);
 		edited.mode = BindingMode.COPY;
 		edited.dirty = true;
+		edited.captureStamp();
 		return edited;
 	}
 
 	public static EditedConfig openOwn(PackEditSession session, EditorConfigEntry entry, ParticleConfig config, Set<String> keys, @Nullable EditorConfigEntry parent, @Nullable ParticleConfig parentConfig) {
 		EditedConfig edited = new EditedConfig(session, config, entry.path(), parent, parentConfig);
+		edited.ownNamespace = entry.namespace();
 		edited.mode = config.getCopyVisualFrom() != null && parent != null ? BindingMode.LINK : BindingMode.COPY;
 		edited.overriddenKeys.addAll(keys);
 
@@ -58,6 +64,7 @@ public class EditedConfig implements EditedSource {
 		}
 
 		edited.originalConfig = EditorConfigsIndex.deepCopy(config);
+		edited.captureStamp();
 		return edited;
 	}
 
@@ -67,6 +74,7 @@ public class EditedConfig implements EditedSource {
 		edited.parentHolders.addAll(edited.config.getHolders());
 		edited.originalConfig = EditorConfigsIndex.deepCopy(parentConfig);
 		edited.dirty = true;
+		edited.captureStamp();
 		return edited;
 	}
 
@@ -174,7 +182,7 @@ public class EditedConfig implements EditedSource {
 		if (this.mode == BindingMode.OVERRIDE && this.parent != null) {
 			return this.parent.namespace();
 		}
-		return this.session.getNamespace();
+		return this.ownNamespace != null ? this.ownNamespace : this.session.getNamespace();
 	}
 
 	public String getTargetPath() {
@@ -197,7 +205,7 @@ public class EditedConfig implements EditedSource {
 	}
 
 	public Path getTargetFile() {
-		return this.session.getWorkFolder().resolve(this.getPackRelativePath());
+		return this.session.getPackFolder().resolve(this.getPackRelativePath());
 	}
 
 	public String getPackRelativePath() {
@@ -221,9 +229,18 @@ public class EditedConfig implements EditedSource {
 		Path file = this.getTargetFile();
 		Files.createDirectories(file.getParent());
 		Files.writeString(file, ParticleConfigWriter.write(this.config, keys), StandardCharsets.UTF_8);
+		this.stamp = FileStamp.of(file);
 
 		this.dirty = false;
 		this.session.markDirty();
+	}
+
+	public void captureStamp() {
+		this.stamp = FileStamp.of(this.getTargetFile());
+	}
+
+	public boolean isChangedExternally() {
+		return this.stamp != null && this.stamp.isChangedExternally(this.getTargetFile());
 	}
 
 	private static Identifier getReference(EditorConfigEntry parent) {

@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.IntConsumer;
 import lombok.Setter;
 import net.lopymine.ip.editor.EditorStyle;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -62,8 +63,16 @@ public class DropdownWidget extends AbstractWidget {
 		return this.hasMore() ? this.getVisibleRows() - 1 : this.getVisibleRows();
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		int x = this.getX();
 		int y = this.getY();
 		int right = x + this.getWidth();

@@ -5,7 +5,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
+import net.lopymine.ip.atlas.*;
 import net.lopymine.ip.family.atlas.*;
 import net.lopymine.ip.family.atlas.stitch.*;
 import net.minecraft.client.Minecraft;
@@ -47,7 +47,7 @@ public class FamilyParticlesAtlasManager {
 
 	@NotNull
 	public TextureAtlas createNotRegisteredInstance() {
-		return new TextureAtlas(this.atlasId);
+		return OtherAtlasManager.createNotRegisteredAtlas(this.atlasId);
 	}
 
 	@NotNull
@@ -62,6 +62,9 @@ public class FamilyParticlesAtlasManager {
 		if (this.atlasTexture != null && this.atlasTexture.isLocked()) {
 			LockableAtlasTexture atlasTexture = new LockableAtlasTexture(texture);
 			this.atlasTexture.setUnlockHook(() -> set(atlasTexture));
+			//? if >=26.4 {
+			OtherAtlasManager.registerAtlas(this.atlasTexture.getAtlas());
+			//?}
 			return;
 		}
 
@@ -72,8 +75,7 @@ public class FamilyParticlesAtlasManager {
 	private LockableAtlasTexture set(@NotNull LockableAtlasTexture texture) {
 		TextureAtlas atlas = texture.getAtlas();
 		this.atlasTexture = texture;
-		Identifier id = atlas.location();
-		Minecraft.getInstance().getTextureManager().register(id, atlas);
+		OtherAtlasManager.registerAtlas(atlas);
 		return this.atlasTexture;
 	}
 

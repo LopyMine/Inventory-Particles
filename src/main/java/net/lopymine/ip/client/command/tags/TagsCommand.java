@@ -26,6 +26,10 @@ import org.jetbrains.annotations.*;
 import static net.lopymine.mossylib.utils.CommandUtils.argument;
 import static net.lopymine.mossylib.utils.CommandUtils.literal;
 
+//? if >=26.4 {
+import net.minecraft.commands.suggestions.SuggestionContext;
+//?}
+
 //? if >=1.21.11 {
 
 import net.minecraft.util.Util;
@@ -44,12 +48,12 @@ public class TagsCommand {
 				.then(literal("items-for-tag")
 						.then(argument("tag", IdentifierArgument.id())
 								.suggests((context, builder) ->
-										SharedSuggestionProvider.suggest(getAvailableTags(), builder))
+										SuggestionContext.suggest(getAvailableTags(), builder))
 								.executes(TagsCommand::items)))
 				.then(literal("tags-in-item")
 						.then(argument("item", IdentifierArgument.id())
 								.suggests((context, builder) ->
-										SharedSuggestionProvider.suggest(getAvailableItems(), builder))
+										SuggestionContext.suggest(getAvailableItems(), builder))
 								.executes(TagsCommand::tags)))
 				.then(literal("list").executes(TagsCommand::list));
 	}

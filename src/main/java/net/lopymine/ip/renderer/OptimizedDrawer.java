@@ -13,6 +13,14 @@ import org.joml.Matrix4f;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
+//? if >=26.4 {
+import net.minecraft.client.gui.GuiPipeline;
+//?} elif >=1.21.6 {
+/*import net.minecraft.client.renderer.RenderPipelines;
+*///?} elif >=1.21.2 {
+/*import net.minecraft.client.renderer.RenderType;
+*///?}
+
 public class OptimizedDrawer {
 
 	public static void drawParticleSprite(
@@ -31,7 +39,7 @@ public class OptimizedDrawer {
 
 		//? if >=1.21.2 {
 		context.blitSprite(
-				/*? if >=1.21.6 {*/ net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, /*?} elif >=1.21.2 {*/ /*net.minecraft.client.renderer.RenderType::guiTextured,*//*?}*/
+				/*? if >=1.21.6 {*/ GuiPipeline.TEXTURED, /*?} elif >=1.21.2 {*/ /*RenderType::guiTextured,*//*?}*/
 				sprite,
 				x,
 				y,

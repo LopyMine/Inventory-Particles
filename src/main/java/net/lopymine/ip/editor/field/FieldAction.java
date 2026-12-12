@@ -74,6 +74,10 @@ public record FieldAction(String icon, String tooltipKey, Runnable action) {
 		return new FieldAction("⌗", "editor.field.action.edit_nbt", action);
 	}
 
+	public static FieldAction pickColor(Runnable action) {
+		return new FieldAction("◐", "editor.field.action.pick_color", action);
+	}
+
 	public static FieldAction delete(Runnable action) {
 		return new FieldAction("✕", "editor.field.action.delete", action);
 	}

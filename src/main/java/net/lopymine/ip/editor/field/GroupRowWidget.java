@@ -1,6 +1,7 @@
 package net.lopymine.ip.editor.field;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.particle.ParticleHolder;
@@ -9,6 +10,7 @@ import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.element.texture.ITexture;
 import net.lopymine.ip.renderer.OptimizedDrawer;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.mossylib.extension.DrawContextExtension;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -18,7 +20,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,6 +42,14 @@ public class GroupRowWidget extends FieldRowWidget {
 	@Setter
 	private Runnable expandAction = () -> { };
 
+	@Nullable
+	@Setter
+	private Reorder reorder;
+
+	@Nullable
+	@Setter
+	private FieldClipboard.Handler clipboard;
+
 	public GroupRowWidget(int indent, @Nullable GroupRowWidget group, Component label, String key, boolean expanded) {
 		super(indent, group, label);
 		this.key = key;
@@ -61,8 +70,16 @@ public class GroupRowWidget extends FieldRowWidget {
 
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		this.extractRowHighlight(context, mouseX, mouseY);
 		this.extractDepthLines(context);
 
@@ -97,7 +114,7 @@ public class GroupRowWidget extends FieldRowWidget {
 		}
 
 		int visible = Math.max(1, (available - arrowWidth * 2) / sampleSize);
-		int offset = Mth.clamp(this.samplesHolder == null ? 0 : EditorSamples.getOffset(this.samplesHolder), 0, Math.max(0, count - visible));
+		int offset = Math.max(0, Math.min(Math.max(0, count - visible), this.samplesHolder == null ? 0 : EditorSamples.getOffset(this.samplesHolder)));
 		int right = left + arrowWidth + visible * sampleSize;
 		return new SamplesLayout(start, left, left + arrowWidth, right, right + arrowWidth, offset, visible, true);
 	}
@@ -161,6 +178,21 @@ public class GroupRowWidget extends FieldRowWidget {
 			}
 		}
 		return null;
+	}
+
+	public boolean isInteractiveAt(double mouseX, double mouseY) {
+		if (this.isSubWidgetHovered(mouseX, mouseY)) {
+			return true;
+		}
+		List<ItemStack> samples = this.getSamples();
+		if (samples.isEmpty() || this.samplesHolder == null || !this.isRowSlotHovered(mouseY)) {
+			return false;
+		}
+		SamplesLayout layout = this.getSamplesLayout(Minecraft.getInstance().font, samples.size());
+		if (layout.arrows() && (isArrowHovered(layout.leftArrowX(), mouseX) || isArrowHovered(layout.rightArrowX(), mouseX))) {
+			return true;
+		}
+		return this.getSampleAt(mouseX, mouseY) != null;
 	}
 
 	private boolean clickSamples(double mouseX, double mouseY) {
@@ -283,8 +315,16 @@ public class GroupRowWidget extends FieldRowWidget {
 			return true;
 		}
 
+		this.toggleExpanded();
+		return true;
+	}
+
+	public void toggleExpanded() {
 		this.expanded = !this.expanded;
 		this.expandAction.run();
-		return true;
+	}
+
+	public record Reorder(Object owner, int index, BiConsumer<Integer, Integer> move) {
+
 	}
 }

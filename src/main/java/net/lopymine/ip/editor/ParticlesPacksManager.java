@@ -16,8 +16,8 @@ import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.editor.ParticlesPackInfo.PackContent;
 import net.lopymine.ip.family.FamilyParticlesConfigManager;
 import net.lopymine.ip.resourcepack.manager.ParticlesConfigsManager;
+import net.lopymine.ip.utils.DynamicTextures;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.*;
 //? if <26.3 {
@@ -68,11 +68,7 @@ public class ParticlesPacksManager {
 			}
 
 			Identifier id = InventoryParticles.id("pack_icon/%s".formatted(Integer.toHexString(info.packId().hashCode())));
-			//? if >=1.21.11 {
-			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, NativeImage.read(bytes)));
-			//?} else {
-			/*Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(NativeImage.read(bytes)));
-			*///?}
+			DynamicTextures.register(id, NativeImage.read(bytes));
 			return id;
 		} catch (Exception e) {
 			InventoryParticlesClient.LOGGER.warn("Failed to read icon of resource pack \"{}\":", info.fileName(), e);

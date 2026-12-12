@@ -43,7 +43,7 @@ public class NbtUtils {
 					/*.map(ChargedProjectiles::getItems)
 					 *///?}
 					.filter((list) -> !list.isEmpty())
-					.map((list) -> getColorFromPotionContentsStack(
+					.map((list) -> getColorFromProjectile(
 							list.get(0)
 							//? if >=26.1 {
 							.create()
@@ -70,7 +70,7 @@ public class NbtUtils {
 		}
 
 		//? if >=26.1 {
-		if (stack.is(net.minecraft.tags.ItemTags.DYES)) {
+		if (stack.has(DataComponents.DYED_COLOR)) {
 			return getColorFromDyedStack(stack);
 		}
 		//?} elif >=1.21 {
@@ -95,12 +95,19 @@ public class NbtUtils {
 	}
 
 	//? if >=1.21 {
+	private static Optional<Integer[]> getColorFromProjectile(ItemStack projectile) {
+		if (projectile.is(Items.FIREWORK_ROCKET)) {
+			return getColorFromFirework(projectile);
+		}
+		return getColorFromPotionContentsStack(projectile);
+	}
+
 	public static Optional<Integer[]> getColorFromFirework(ItemStack stack) {
 		return Optional.ofNullable(stack.getComponents().get(DataComponents.FIREWORKS))
 				.map(Fireworks::explosions)
 				.map((c) -> c.stream()
 						.map(FireworkExplosion::colors)
-						.flatMap((o) -> o.intStream().boxed())
+						.flatMap((o) -> o.intStream().map(NbtUtils::notZeroAlpha).boxed())
 						.toArray(Integer[]::new)
 				);
 	}

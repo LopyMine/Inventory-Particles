@@ -5,6 +5,8 @@ import com.mojang.serialization.JsonOps;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -26,9 +28,9 @@ import org.jetbrains.annotations.Nullable;
 @Getter
 public class PackEditSession {
 
-	public static final Path WORKSPACE_FOLDER = MossyLoader.getConfigDir()
+	public static final Path BACKUPS_FOLDER = MossyLoader.getConfigDir()
 			.resolve(InventoryParticles.MOD_ID.replace("_", "-"))
-			.resolve("editor");
+			.resolve("backups");
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -36,7 +38,9 @@ public class PackEditSession {
 	private final ParticlesPackInfo source;
 	private final String packName;
 	private final String namespace;
-	private final Path workFolder;
+	private final Path packFolder;
+	@Nullable
+	private final Path backup;
 
 	@Nullable
 	private EditorPackResources resources;
@@ -54,40 +58,47 @@ public class PackEditSession {
 	private int familyOtherEntriesVersion = -1;
 
 	private boolean dirty;
+	private final Set<Path> createdFolders = new LinkedHashSet<>();
 
-	private PackEditSession(@Nullable ParticlesPackInfo source, String packName, String namespace, Path workFolder) {
+	private PackEditSession(@Nullable ParticlesPackInfo source, String packName, String namespace, Path packFolder, @Nullable Path backup) {
 		this.source = source;
 		this.packName = packName;
 		this.namespace = namespace;
-		this.workFolder = workFolder;
+		this.packFolder = packFolder;
+		this.backup = backup;
 	}
 
 	public static PackEditSession createNew(String packName) throws IOException {
 		String namespace = PackNamespaceUtils.toNamespace(packName);
-		Path workFolder = prepareWorkFolder(packName);
+		Path packFolder = ParticlesPacksManager.getPacksFolder().resolve(packName);
 
-		Files.createDirectories(workFolder.resolve(ParticlesPackLayout.particlesFolder(namespace)));
-		Files.writeString(workFolder.resolve("pack.mcmeta"), createPackMeta(packName), StandardCharsets.UTF_8);
+		Files.createDirectories(packFolder);
+		Files.writeString(packFolder.resolve("pack.mcmeta"), createPackMeta(packName), StandardCharsets.UTF_8);
+		ParticlesPacksManager.clearScannedContents();
 
-		PackEditSession session = new PackEditSession(null, packName, namespace, workFolder);
+		PackEditSession session = new PackEditSession(null, packName, namespace, packFolder, null);
 		session.dirty = true;
 		return session;
 	}
 
 	public static PackEditSession open(ParticlesPackInfo info) throws IOException {
-		String packName = info.archive() ? getUnpackedPackName(info.fileName()) : info.fileName();
-		Path workFolder = prepareWorkFolder(packName);
-
-		if (info.archive()) {
-			extractArchive(info.path(), workFolder);
-		} else {
-			copyFolder(info.path(), workFolder);
+		if (!info.archive()) {
+			Path backup = createBackup(info.path(), info.fileName());
+			return new PackEditSession(info, info.fileName(), info.getMainNamespace(), info.path(), backup);
 		}
 
-		return new PackEditSession(info, packName, info.getMainNamespace(), workFolder);
+		String packName = getUnpackedPackName(info.fileName());
+		Path packFolder = ParticlesPacksManager.getPacksFolder().resolve(packName);
+		Files.createDirectories(packFolder);
+		extractArchive(info.path(), packFolder);
+		ParticlesPacksManager.clearScannedContents();
+
+		PackEditSession session = new PackEditSession(info, packName, info.getMainNamespace(), packFolder, null);
+		session.dirty = true;
+		return session;
 	}
 
-	private static String getUnpackedPackName(String fileName) {
+	public static String getUnpackedPackName(String fileName) {
 		int index = fileName.lastIndexOf('.');
 		String name = index == -1 ? fileName : fileName.substring(0, index);
 
@@ -103,6 +114,14 @@ public class PackEditSession {
 		return "%s_%s".formatted(name, number);
 	}
 
+	public String getPackId() {
+		return ParticlesPacksManager.FILE_PACK_PREFIX + this.packName;
+	}
+
+	public boolean isOwnPack(String packId) {
+		return packId.equals(this.getPackId()) || this.source != null && packId.equals(this.source.packId());
+	}
+
 	public void createResources() {
 		if (this.resources == null) {
 			this.resources = new EditorPackResources(this);
@@ -116,15 +135,30 @@ public class PackEditSession {
 		return CompletableFuture.completedFuture(null);
 	}
 
-	public void openWorkFolder(String relativePath) {
-		Path path = this.workFolder.resolve(relativePath);
+	public void openPackFolder(String relativePath) {
+		Path path = this.packFolder.resolve(relativePath);
 		try {
+			Path created = path;
+			while (created.getParent() != null && !Files.exists(created.getParent()) && created.getParent().startsWith(this.packFolder)) {
+				created = created.getParent();
+			}
+			if (!Files.exists(created)) {
+				this.createdFolders.add(created);
+			}
 			Files.createDirectories(path);
 		} catch (IOException e) {
 			InventoryParticlesClient.LOGGER.error("Failed to create folder \"{}\":", path, e);
 			return;
 		}
 		ParticlesPacksManager.openPath(path);
+	}
+
+	public void openFolder(Path path) {
+		Path folder = Files.isDirectory(path) ? path : path.getParent();
+		while (folder != null && !Files.isDirectory(folder) && folder.startsWith(this.packFolder)) {
+			folder = folder.getParent();
+		}
+		ParticlesPacksManager.openPath(folder == null || !folder.startsWith(this.packFolder) ? this.packFolder : folder);
 	}
 
 	public void markDirty() {
@@ -178,17 +212,17 @@ public class PackEditSession {
 	}
 
 	public Path getParticlesFolder() {
-		return this.workFolder.resolve(ParticlesPackLayout.particlesFolder(this.namespace));
+		return this.packFolder.resolve(ParticlesPackLayout.particlesFolder(this.namespace));
 	}
 
 	public Path getFamiliesFolder() {
-		return this.workFolder.resolve(ParticlesPackLayout.familiesFolder(this.namespace));
+		return this.packFolder.resolve(ParticlesPackLayout.familiesFolder(this.namespace));
 	}
 
 	public boolean hasLegacyLayout() {
 		for (String namespace : this.getPackNamespaces()) {
 			for (ParticlesPackLayout.LegacyFolder folder : ParticlesPackLayout.LEGACY_FOLDERS) {
-				if (Files.exists(this.workFolder.resolve(folder.legacyFolder(namespace)))) {
+				if (Files.exists(this.packFolder.resolve(folder.legacyFolder(namespace)))) {
 					return true;
 				}
 			}
@@ -200,11 +234,11 @@ public class PackEditSession {
 	public void migrateLayout() throws IOException {
 		for (String namespace : this.getPackNamespaces()) {
 			for (ParticlesPackLayout.LegacyFolder folder : ParticlesPackLayout.LEGACY_FOLDERS) {
-				Path legacyFolder = this.workFolder.resolve(folder.legacyFolder(namespace));
+				Path legacyFolder = this.packFolder.resolve(folder.legacyFolder(namespace));
 				if (!Files.exists(legacyFolder)) {
 					continue;
 				}
-				moveFolder(legacyFolder, this.workFolder.resolve(folder.newFolder(namespace)));
+				moveFolder(legacyFolder, this.packFolder.resolve(folder.newFolder(namespace)));
 			}
 			this.migrateAtlasFile(namespace);
 		}
@@ -213,50 +247,66 @@ public class PackEditSession {
 		this.markDirty();
 	}
 
-	public Path save() throws IOException {
-		Path target = ParticlesPacksManager.getPacksFolder().resolve(this.packName);
-		copyFolder(this.workFolder, target);
+	public CompletableFuture<Void> apply() {
 		ParticlesPacksManager.clearScannedContents();
-		this.dirty = false;
-		return target;
-	}
-
-	public void saveAndApply() throws IOException {
-		this.save();
 		this.invalidateIndexes();
 
 		PackRepository repository = Minecraft.getInstance().getResourcePackRepository();
 		repository.reload();
 
 		List<String> selected = new ArrayList<>(repository.getSelectedIds());
-		String packId = ParticlesPacksManager.FILE_PACK_PREFIX + this.packName;
+		String packId = this.getPackId();
+		int index = this.source != null && this.source.archive() ? selected.indexOf(this.source.packId()) : -1;
+		if (index != -1) {
+			selected.remove(index);
+		}
 		if (!selected.contains(packId)) {
-			selected.add(packId);
+			if (index != -1) {
+				selected.add(index, packId);
+			} else {
+				selected.add(packId);
+			}
 		}
 		repository.setSelected(selected);
 
 		this.reloadResources();
-		Minecraft.getInstance().reloadResourcePacks();
+		this.dirty = false;
+		return Minecraft.getInstance().reloadResourcePacks();
 	}
 
-	public void discard() {
+	public void close() {
 		if (this.resources != null) {
 			this.resources.close();
 			this.resources = null;
 		}
-		deleteFolder(this.workFolder);
+		this.createdFolders.forEach(PackEditSession::deleteIfNoFiles);
+		this.createdFolders.clear();
+	}
+
+	private static void deleteIfNoFiles(Path folder) {
+		if (!Files.isDirectory(folder)) {
+			return;
+		}
+		try (Stream<Path> stream = Files.walk(folder)) {
+			if (stream.anyMatch(Files::isRegularFile)) {
+				return;
+			}
+		} catch (IOException e) {
+			return;
+		}
+		deleteFolder(folder);
 	}
 
 	private Set<String> getPackNamespaces() {
 		Set<String> namespaces = new LinkedHashSet<>();
 		namespaces.add(this.namespace);
 
-		Path assets = this.workFolder.resolve("assets");
+		Path assets = this.packFolder.resolve("assets");
 		if (Files.isDirectory(assets)) {
 			try (Stream<Path> stream = Files.list(assets)) {
 				stream.filter(Files::isDirectory).forEach((path) -> namespaces.add(path.getFileName().toString()));
 			} catch (IOException e) {
-				InventoryParticlesClient.LOGGER.error("Failed to list namespaces of \"{}\":", this.workFolder, e);
+				InventoryParticlesClient.LOGGER.error("Failed to list namespaces of \"{}\":", this.packFolder, e);
 			}
 		}
 
@@ -264,12 +314,12 @@ public class PackEditSession {
 	}
 
 	private void migrateAtlasFile(String namespace) throws IOException {
-		Path legacyAtlas = this.workFolder.resolve("%s/atlases/%s.json".formatted(ParticlesPackLayout.assetsFolder(namespace), ParticlesPackLayout.LEGACY_ATLAS_FILE_NAME));
+		Path legacyAtlas = this.packFolder.resolve("%s/atlases/%s.json".formatted(ParticlesPackLayout.assetsFolder(namespace), ParticlesPackLayout.LEGACY_ATLAS_FILE_NAME));
 		if (!Files.exists(legacyAtlas)) {
 			return;
 		}
 
-		Path newAtlas = this.workFolder.resolve("%s/atlases/%s.json".formatted(ParticlesPackLayout.assetsFolder(namespace), ParticlesPackLayout.ATLAS_FILE_NAME));
+		Path newAtlas = this.packFolder.resolve("%s/atlases/%s.json".formatted(ParticlesPackLayout.assetsFolder(namespace), ParticlesPackLayout.ATLAS_FILE_NAME));
 		String content = Files.readString(legacyAtlas, StandardCharsets.UTF_8)
 				.replace("\"%s\"".formatted(ParticlesPackLayout.LEGACY_ATLAS_FILE_NAME), "\"%s/%s\"".formatted(InventoryParticles.MOD_ID, ParticlesPackLayout.ATLAS_FILE_NAME));
 
@@ -278,11 +328,40 @@ public class PackEditSession {
 		Files.delete(legacyAtlas);
 	}
 
-	private static Path prepareWorkFolder(String packName) throws IOException {
-		Path workFolder = WORKSPACE_FOLDER.resolve(packName);
-		deleteFolder(workFolder);
-		Files.createDirectories(workFolder);
-		return workFolder;
+	@Nullable
+	private static Path createBackup(Path packFolder, String packName) {
+		int keptBackups = 5;
+		String prefix = packName + "_";
+		Path backup = BACKUPS_FOLDER.resolve(prefix + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + ".zip");
+		try {
+			Files.createDirectories(BACKUPS_FOLDER);
+			zipFolder(packFolder, backup);
+
+			List<Path> backups;
+			try (Stream<Path> stream = Files.list(BACKUPS_FOLDER)) {
+				backups = stream.filter((path) -> {
+					String name = path.getFileName().toString();
+					return name.startsWith(prefix) && name.endsWith(".zip") && name.length() == prefix.length() + "yyyy-MM-dd_HH-mm-ss.zip".length();
+				}).sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed()).toList();
+			}
+			for (int i = keptBackups; i < backups.size(); i++) {
+				Files.deleteIfExists(backups.get(i));
+			}
+			return backup;
+		} catch (IOException e) {
+			InventoryParticlesClient.LOGGER.error("Failed to back up resource pack \"{}\":", packName, e);
+			return null;
+		}
+	}
+
+	private static void zipFolder(Path folder, Path archive) throws IOException {
+		try (ZipOutputStream outputStream = new ZipOutputStream(Files.newOutputStream(archive)); Stream<Path> stream = Files.walk(folder)) {
+			for (Path path : stream.filter(Files::isRegularFile).toList()) {
+				outputStream.putNextEntry(new ZipEntry(folder.relativize(path).toString().replace('\\', '/')));
+				Files.copy(path, outputStream);
+				outputStream.closeEntry();
+			}
+		}
 	}
 
 	private static String createPackMeta(String packName) {
@@ -303,20 +382,6 @@ public class PackEditSession {
 		root.add("pack", pack);
 		return GSON.toJson(root);
 		*///?}
-	}
-
-	private static void copyFolder(Path from, Path to) throws IOException {
-		try (Stream<Path> stream = Files.walk(from)) {
-			for (Path path : stream.toList()) {
-				Path target = to.resolve(from.relativize(path).toString());
-				if (Files.isDirectory(path)) {
-					Files.createDirectories(target);
-					continue;
-				}
-				Files.createDirectories(target.getParent());
-				Files.copy(path, target, StandardCopyOption.REPLACE_EXISTING);
-			}
-		}
 	}
 
 	private static void moveFolder(Path from, Path to) throws IOException {

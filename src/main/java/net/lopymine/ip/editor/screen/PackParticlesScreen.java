@@ -15,7 +15,7 @@ import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.utils.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.*;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
@@ -29,7 +29,8 @@ public class PackParticlesScreen extends EditorScreen {
 	private final Screen parent;
 	private final PackEditSession session;
 
-	private Button saveButton;
+	private Button applyButton;
+	private long appliedAt = -1L;
 
 	private Component packTitle = Component.empty();
 	private Component packSubtitle = Component.empty();
@@ -48,6 +49,27 @@ public class PackParticlesScreen extends EditorScreen {
 	}
 
 	public static void open(@Nullable Screen parent, ParticlesPackInfo info) {
+		if (!info.archive()) {
+			openChecked(parent, info);
+			return;
+		}
+
+		ScreenUtils.set(new MossyConfirmScreen(
+				(confirmed) -> {
+					if (!confirmed) {
+						ScreenUtils.set(parent);
+						return;
+					}
+					openChecked(parent, info);
+				},
+				InventoryParticles.text("editor.pack.unpack.title"),
+				InventoryParticles.text("editor.pack.unpack.message", info.fileName(), PackEditSession.getUnpackedPackName(info.fileName())),
+				InventoryParticles.text("editor.pack.unpack.confirm"),
+				CommonComponents.GUI_CANCEL
+		));
+	}
+
+	private static void openChecked(@Nullable Screen parent, ParticlesPackInfo info) {
 		if (!info.legacyLayout()) {
 			openSession(parent, info, false);
 			return;
@@ -84,19 +106,20 @@ public class PackParticlesScreen extends EditorScreen {
 	@Override
 	protected void init() {
 		this.clearPanels();
+		this.session.invalidateIndexes();
 		int buttonWidth = EditorStyle.MENU_BUTTON_WIDTH;
 		int iconSize = 32;
-		int textOffset = 2;
+		int iconGap = 4;
 		int headerGap = EditorStyle.SCREEN_OFFSET + EditorStyle.SECTION_GAP;
 		int leftX = (this.width - buttonWidth * 2 - EditorStyle.BUTTON_GAP) / 2;
 		int rightX = leftX + buttonWidth + EditorStyle.BUTTON_GAP;
 		int actionsHeight = nextRow(0) * 4 - EditorStyle.ROW_GAP;
-		int buttonsHeight = actionsHeight + (EditorStyle.SECTION_GAP + EditorStyle.BUTTON_HEIGHT) * 2;
+		int buttonsHeight = actionsHeight + EditorStyle.SECTION_GAP + EditorStyle.BUTTON_HEIGHT;
 		int top = (this.height - iconSize - headerGap - buttonsHeight) / 2;
 
 		this.packTitle = InventoryParticles.text("editor.pack.title", this.session.getPackName());
 		this.packSubtitle = InventoryParticles.text("editor.selection.entry.configs", this.session.getPackEntries().size(), this.session.getFamilyPackEntries().size());
-		this.headerWidth = iconSize + textOffset + Math.max(this.font.width(this.packTitle), this.font.width(this.packSubtitle));
+		this.headerWidth = iconSize + iconGap + Math.max(this.font.width(this.packTitle), this.font.width(this.packSubtitle));
 		this.headerX = (this.width - this.headerWidth) / 2;
 		this.headerY = top;
 		this.addPanel(this.headerX, this.headerY, this.headerWidth, iconSize);
@@ -116,14 +139,18 @@ public class PackParticlesScreen extends EditorScreen {
 		this.familiesHintHeight = buttonsTop + actionsHeight - familyY;
 
 		int saveY = buttonsTop + actionsHeight + EditorStyle.SECTION_GAP;
-		this.saveButton = this.addButtonRow(leftX, saveY, buttonWidth * 2 + EditorStyle.BUTTON_GAP,
-				Button.builder(InventoryParticles.text("editor.pack.save"), (button) -> this.save(false)),
-				Button.builder(InventoryParticles.text("editor.pack.save_and_apply"), (button) -> this.save(true))
-		).get(0);
+		this.applyButton = this.addRenderableWidget(Button.builder(InventoryParticles.text("editor.pack.apply"), (button) -> this.apply())
+				.bounds(leftX, saveY, buttonWidth, EditorStyle.BUTTON_HEIGHT)
+				.tooltip(Tooltip.create(InventoryParticles.text("editor.pack.apply.description")))
+				.build());
+		this.updateApplyButton();
 
-		this.addCenteredButtonRow(saveY + EditorStyle.BUTTON_HEIGHT + EditorStyle.SECTION_GAP, buttonWidth, Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
+		this.addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose())
+				.bounds(rightX, saveY, buttonWidth, EditorStyle.BUTTON_HEIGHT)
+				.build());
 
 		this.addReturnToGameButton();
+		this.addOpenFolderButton(this.session, this.session::getPackFolder);
 	}
 
 	private int addAction(int x, int y, String key, Runnable action) {
@@ -308,37 +335,37 @@ public class PackParticlesScreen extends EditorScreen {
 				parentConfig = loadedParent == null ? null : loadedParent.config();
 			}
 
-			this.openEditor(EditedConfig.openOwn(this.session, entry, loaded.config(), loaded.keys(), parent, parentConfig), focusItemId);
+			ScreenUtils.set(new ConfigEditorScreen(ScreenUtils.current(), EditedConfig.openOwn(this.session, entry, loaded.config(), loaded.keys(), parent, parentConfig), focusItemId));
 			return;
 		}
 
-		this.openEditor(EditedConfig.override(this.session, entry, loaded.config()), focusItemId);
+		ScreenUtils.set(new ConfigEditorScreen(ScreenUtils.current(), EditedConfig.override(this.session, entry, loaded.config()), focusItemId));
 	}
 
 	private void openEditor(EditedConfig edited, @Nullable String focusItemId) {
 		ScreenUtils.set(new ConfigEditorScreen(this, edited, focusItemId));
 	}
 
-	private void save(boolean apply) {
-		try {
-			if (apply) {
-				this.session.saveAndApply();
-			} else {
-				this.session.save();
-			}
-			this.saveButton.setMessage(InventoryParticles.text("editor.pack.saved"));
-		} catch (IOException e) {
-			InventoryParticlesClient.LOGGER.error("Failed to save resource pack \"{}\":", this.session.getPackName(), e);
-		}
+	private void apply() {
+		this.appliedAt = -1L;
+		this.session.apply().thenRun(() -> this.appliedAt = System.currentTimeMillis());
+	}
+
+	private void updateApplyButton() {
+		long appliedDuration = 2000L;
+		boolean applied = this.appliedAt != -1L && System.currentTimeMillis() - this.appliedAt < appliedDuration;
+		this.applyButton.setMessage(InventoryParticles.text(applied ? "editor.pack.applied" : "editor.pack.apply"));
 	}
 
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+		this.updateApplyButton();
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
 
 		int iconSize = 32;
+		int iconGap = 4;
 		Identifier icon = this.session.getSource() == null ? ParticlesPacksManager.DEFAULT_ICON : ParticlesPacksManager.getIcon(this.session.getSource());
-		EditorEntries.render(context, this.font, this.headerX, this.headerY, this.headerWidth, iconSize, iconSize, EditorEntries.texture(icon), this.packTitle, this.packSubtitle, Component.empty(), Component.empty());
+		EditorEntries.render(context, this.font, this.headerX, this.headerY, this.headerWidth, iconSize, iconSize, iconGap, EditorEntries.texture(icon), this.packTitle, this.packSubtitle, Component.empty(), Component.empty());
 
 		this.renderFamiliesHint(context, mouseX, mouseY);
 	}
@@ -382,20 +409,19 @@ public class PackParticlesScreen extends EditorScreen {
 		ScreenUtils.set(new MossyConfirmScreen(
 				(confirmed) -> {
 					if (confirmed) {
-						this.close();
-						return;
+						this.session.apply();
 					}
-					ScreenUtils.set(this);
+					this.close();
 				},
-				InventoryParticles.text("editor.pack.discard.title"),
-				InventoryParticles.text("editor.pack.discard.message"),
-				InventoryParticles.text("editor.pack.discard.confirm"),
-				CommonComponents.GUI_CANCEL
-		));
+				InventoryParticles.text("editor.pack.apply_on_close.title"),
+				InventoryParticles.text("editor.pack.apply_on_close.message"),
+				InventoryParticles.text("editor.pack.apply"),
+				InventoryParticles.text("editor.pack.apply_on_close.later")
+		).onEscape(() -> ScreenUtils.set(this)));
 	}
 
 	private void close() {
-		this.session.discard();
+		this.session.close();
 		ScreenUtils.set(this.parent);
 	}
 }

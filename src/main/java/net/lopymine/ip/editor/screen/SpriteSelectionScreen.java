@@ -108,20 +108,20 @@ public class SpriteSelectionScreen extends EditorScreen {
 		this.addRenderableWidget(this.gridWidget);
 
 		List<Button.Builder> buttons = new ArrayList<>();
+		buttons.add(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm()));
 		Workspace current = this.workspace;
 		if (current != null) {
 			buttons.add(Button.builder(InventoryParticles.text("editor.sprites.open_folder"), (button) -> current.openFolder().run()).tooltip(Tooltip.create(current.description())));
 			buttons.add(Button.builder(InventoryParticles.text("editor.sprites.reload"), (button) -> this.reloadSources()).tooltip(Tooltip.create(InventoryParticles.text("editor.sprites.reload.tooltip"))));
 		}
-		buttons.add(Button.builder(InventoryParticles.text("editor.continue"), (button) -> this.confirm()));
 		buttons.add(Button.builder(CommonComponents.GUI_BACK, (button) -> this.onClose()));
 		int footerButtonWidth = Math.min(EditorStyle.FOOTER_BUTTON_WIDTH, (gridWidth - EditorStyle.BUTTON_GAP * (buttons.size() - 1)) / buttons.size());
 		List<Button> footer = this.addCenteredButtonRow(footerTop, footerButtonWidth, buttons.toArray(Button.Builder[]::new));
-		this.reloadButton = current == null ? null : footer.get(1);
+		this.reloadButton = current == null ? null : footer.get(2);
 		if (this.reloadButton != null) {
 			this.reloadButton.active = !this.reloading;
 		}
-		this.confirmButton = footer.get(footer.size() - 2);
+		this.confirmButton = footer.get(0);
 
 		int dropdownY = top + EditorStyle.BUTTON_HEIGHT;
 		this.sourceWidget = new DropdownWidget(sourceX, dropdownY, buttonWidth, 0, this::selectSource);
@@ -245,7 +245,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 	/*@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
 	*///?}
-		if (this.sourceWidget.visible) {
+		if (WidgetUtils.isVisible(this.sourceWidget)) {
 			//? if >=1.21.11 {
 			if (this.sourceWidget.mouseClicked(event, doubled)) {
 			//?} else {
@@ -254,7 +254,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 				return true;
 			}
 			if (!this.sourceButton.isMouseOver(mouseX, mouseY)) {
-				this.sourceWidget.visible = false;
+				WidgetUtils.setVisible(this.sourceWidget, false);
 				return true;
 			}
 		}
@@ -268,7 +268,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 	//? if >=1.21.1 {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if (this.sourceWidget.visible && this.sourceWidget.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
+		if (WidgetUtils.isVisible(this.sourceWidget) && this.sourceWidget.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -276,7 +276,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 	//?} else {
 	/*@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
-		if (this.sourceWidget.visible && this.sourceWidget.mouseScrolled(mouseX, mouseY, verticalAmount)) {
+		if (WidgetUtils.isVisible(this.sourceWidget) && this.sourceWidget.mouseScrolled(mouseX, mouseY, verticalAmount)) {
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, verticalAmount);
@@ -290,7 +290,7 @@ public class SpriteSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		boolean blocked = this.sourceWidget.visible && this.sourceWidget.isMouseOver(mouseX, mouseY);
+		boolean blocked = WidgetUtils.isVisible(this.sourceWidget) && this.sourceWidget.isMouseOver(mouseX, mouseY);
 
 		this.renderScreen(context, blocked ? -1 : mouseX, blocked ? -1 : mouseY, deltaTicks);
 		this.renderTitle(context);

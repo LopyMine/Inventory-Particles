@@ -25,6 +25,11 @@ public class EditorEntries {
 	}
 
 	public static void render(GuiGraphicsExtractor context, Font font, int x, int y, int width, int height, int iconSize, @Nullable Icon icon, Component title, Component subtitle, Component rightTop, Component rightBottom) {
+		int iconGap = 2;
+		render(context, font, x, y, width, height, iconSize, iconGap, icon, title, subtitle, rightTop, rightBottom);
+	}
+
+	public static void render(GuiGraphicsExtractor context, Font font, int x, int y, int width, int height, int iconSize, int iconGap, @Nullable Icon icon, Component title, Component subtitle, Component rightTop, Component rightBottom) {
 		int textOffset = 2;
 		int columnGap = 8;
 
@@ -40,7 +45,7 @@ public class EditorEntries {
 		context.text(font, rightTop, right - font.width(rightTop), textY, EditorStyle.TEXT_COLOR);
 		context.text(font, rightBottom, right - font.width(rightBottom), bottomY, EditorStyle.SECONDARY_TEXT_COLOR);
 
-		int textX = x + height + textOffset;
+		int textX = x + height + iconGap;
 		int textWidth = right - (rightWidth == 0 ? 0 : rightWidth + columnGap) - textX;
 		context.text(font, EditorStyle.trim(font, title, textWidth), textX, textY, EditorStyle.TEXT_COLOR);
 		context.text(font, EditorStyle.trim(font, subtitle, textWidth), textX, bottomY, EditorStyle.SECONDARY_TEXT_COLOR);

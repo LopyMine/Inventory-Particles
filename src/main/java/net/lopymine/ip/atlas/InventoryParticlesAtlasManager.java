@@ -26,8 +26,7 @@ public class InventoryParticlesAtlasManager {
 	private final TextureAtlas atlas;
 
 	public InventoryParticlesAtlasManager() {
-		this.atlas = new TextureAtlas(ATLAS_ID);
-		Minecraft.getInstance().getTextureManager().register(ATLAS_ID, this.atlas);
+		this.atlas = OtherAtlasManager.createAtlas(ATLAS_ID);
 	}
 
 	public static InventoryParticlesAtlasManager getInstance() {

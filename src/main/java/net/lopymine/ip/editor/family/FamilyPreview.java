@@ -17,7 +17,6 @@ import net.lopymine.ip.utils.*;
 import net.lopymine.ip.utils.NativeImageUtils.*;
 import net.lopymine.ip.utils.iac.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.*;
@@ -207,18 +206,14 @@ public class FamilyPreview {
 
 	private Identifier register(String name, NativeImage image) {
 		Identifier id = InventoryParticles.id("editor_family_preview/%s/%s".formatted(this.generation, name));
-		//? if >=1.21.11 {
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
-		//?} else {
-		/*Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
-		*///?}
+		DynamicTextures.register(id, image);
 		this.registered.add(id);
 		return id;
 	}
 
 	private void reset(State state) {
 		this.generation++;
-		this.registered.forEach(Minecraft.getInstance().getTextureManager()::release);
+		this.registered.forEach(DynamicTextures::release);
 		this.registered.clear();
 		this.templates.clear();
 		this.itemTexture = null;

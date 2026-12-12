@@ -21,7 +21,7 @@ public class EditorFamiliesIndex {
 	public static List<EditorConfigEntry> ofPack(PackEditSession session) {
 		List<EditorConfigEntry> entries = new ArrayList<>();
 
-		Path assets = session.getWorkFolder().resolve("assets");
+		Path assets = session.getPackFolder().resolve("assets");
 		if (!Files.isDirectory(assets)) {
 			return entries;
 		}
@@ -29,7 +29,7 @@ public class EditorFamiliesIndex {
 		try (Stream<Path> namespaces = Files.list(assets)) {
 			for (Path namespaceFolder : namespaces.filter(Files::isDirectory).toList()) {
 				String namespace = namespaceFolder.getFileName().toString();
-				Path families = session.getWorkFolder().resolve(ParticlesPackLayout.familiesFolder(namespace));
+				Path families = session.getPackFolder().resolve(ParticlesPackLayout.familiesFolder(namespace));
 				if (!Files.isDirectory(families)) {
 					continue;
 				}
@@ -54,12 +54,11 @@ public class EditorFamiliesIndex {
 	public static List<EditorConfigEntry> ofOthers(PackEditSession session) {
 		FamilyParticlesConfigManager manager = FamilyParticlesConfigManager.getInstance();
 		Map<Identifier, String> sourcePacks = manager.getSourcePacks();
-		String editedPackId = ParticlesPacksManager.FILE_PACK_PREFIX + session.getPackName();
 
 		List<EditorConfigEntry> entries = new ArrayList<>();
 		manager.getRegisteredConfigsMap().forEach((id, config) -> {
 			String sourcePackId = sourcePacks.getOrDefault(id, "unknown");
-			if (sourcePackId.equals(editedPackId)) {
+			if (session.isOwnPack(sourcePackId)) {
 				return;
 			}
 			Source source = sourcePackId.startsWith(ParticlesPacksManager.FILE_PACK_PREFIX) ? Source.OTHER_PACK : Source.MOD;

@@ -44,6 +44,7 @@ public class ConfigSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
+		this.session.invalidateIndexes();
 		Columns columns = this.getColumns(0.5F, 160, 1);
 		int leftX = columns.leftX();
 		int leftWidth = columns.leftWidth();
@@ -82,6 +83,7 @@ public class ConfigSelectionScreen extends EditorScreen {
 		this.updateEntries();
 
 		this.addReturnToGameButton();
+		this.addOpenFolderButton(this.session, this.session::getPackFolder);
 	}
 
 	private Component getSearchModeText() {
@@ -174,6 +176,12 @@ public class ConfigSelectionScreen extends EditorScreen {
 
 	private class ConfigEntryWidget extends ConfigListEntry<ConfigEntryWidget> {
 
+		@Override
+		protected void onDoubleClicked() {
+			ConfigSelectionScreen.this.listWidget.setSelected(this);
+			ConfigSelectionScreen.this.confirm();
+		}
+
 		@Nullable
 		private EditorEntries.Icon icon;
 		private boolean iconLoaded;
@@ -193,7 +201,7 @@ public class ConfigSelectionScreen extends EditorScreen {
 					ConfigSelectionScreen.this.font,
 					this.getContentX(),
 					this.getContentY(),
-					this.getContentRight() - this.getContentX(),
+					this.getEntryWidth(),
 					this.getContentHeight(),
 					this.icon,
 					Component.literal(this.entry.getShortPath()),

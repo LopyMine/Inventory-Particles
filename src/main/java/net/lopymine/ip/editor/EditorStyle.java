@@ -6,6 +6,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
+//? if >=26.4 {
+import net.minecraft.client.gui.GuiPipeline;
+//?} elif >=1.21.11 {
+/*import net.minecraft.client.renderer.RenderPipelines;
+*///?} else {
+/*import com.mojang.blaze3d.systems.RenderSystem;
+import net.lopymine.mossylib.utils.DrawUtils;
+import net.minecraft.client.renderer.RenderType;
+*///?}
+
 public class EditorStyle {
 
 	public static final int BUTTON_HEIGHT = 20;
@@ -30,7 +40,6 @@ public class EditorStyle {
 	public static final int HIGHLIGHT_COLOR = 0xFFFFDD00;
 	public static final int ACCENT_COLOR = 0xFFBA62CE;
 	public static final int ACCENT_HIGHLIGHT_COLOR = 0x50BA62CE;
-	public static final int ACCENT_MASK_COLOR = 0x90BA62CE;
 	public static final int AUTO_PARTICLES_COLOR = 0xFFC0A040;
 	public static final int PRIORITY_COLOR = 0xFF7FD4FF;
 	public static final int PRIORITY_OTHER_COLOR = 0xFF5FA0C0;
@@ -76,11 +85,21 @@ public class EditorStyle {
 
 	public static void drawTexture(GuiGraphicsExtractor context, Identifier texture, int x, int y, int width, int height, int color) {
 		//? if >=1.21.11 {
-		context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, width, height, width, height, color);
+		context.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, width, height, width, height, color);
 		//?} else {
-		/*com.mojang.blaze3d.systems.RenderSystem.setShaderColor(((color >> 16) & 0xFF) / 255F, ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F, ((color >> 24) & 0xFF) / 255F);
-		net.lopymine.mossylib.utils.DrawUtils.drawTexture(context, texture, x, y, 0, 0, width, height, width, height);
-		com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+		/*RenderSystem.setShaderColor(((color >> 16) & 0xFF) / 255F, ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F, ((color >> 24) & 0xFF) / 255F);
+		DrawUtils.drawTexture(context, texture, x, y, 0, 0, width, height, width, height);
+		RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+		*///?}
+	}
+
+	public static void fillInverted(GuiGraphicsExtractor context, int x1, int y1, int x2, int y2) {
+		//? if >=26.4 {
+		context.fill(GuiPipeline.INVERT, x1, y1, x2, y2, 0xFFFFFFFF);
+		//?} elif >=1.21.11 {
+		/*context.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, 0xFFFFFFFF);
+		*///?} else {
+		/*context.fill(RenderType.guiTextHighlight(), x1, y1, x2, y2, 0xFF000000);
 		*///?}
 	}
 }

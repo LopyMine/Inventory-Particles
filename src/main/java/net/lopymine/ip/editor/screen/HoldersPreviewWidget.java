@@ -6,6 +6,7 @@ import net.lopymine.ip.config.particle.*;
 import net.lopymine.ip.editor.EditorItems;
 import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.preview.EditorParticlesRenderer;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -74,9 +75,21 @@ public class HoldersPreviewWidget extends ClippedPanelWidget {
 				|| !stack.isEmpty() && stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(this.query);
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
+	*///?}
+		//? if >=26.4 {
+		super.extractWidgetRenderState(context);
+		//?} else {
+		/*super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?}
 
 		context.enableScissor(this.getX() + 2, this.getY() + 2, this.getX() + this.getWidth() - 2, this.getY() + this.getHeight() - 2);
 

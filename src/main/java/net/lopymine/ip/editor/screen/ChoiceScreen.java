@@ -111,6 +111,17 @@ public class ChoiceScreen extends EditorScreen {
 
 	private class OptionEntry extends EditorListEntry<OptionEntry> {
 
+		@Override
+		protected Object getClickKey() {
+			return this.option;
+		}
+
+		@Override
+		protected void onDoubleClicked() {
+			ChoiceScreen.this.listWidget.setSelected(this);
+			ChoiceScreen.this.confirm();
+		}
+
 		private final String option;
 
 		public OptionEntry(String option) {

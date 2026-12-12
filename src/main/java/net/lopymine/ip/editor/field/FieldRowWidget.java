@@ -70,7 +70,7 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 		Button button = Button.builder(Component.literal(action.icon()), (ignored) -> action.action().run())
 				.bounds(0, 0, ACTION_SIZE, ACTION_SIZE)
 				.build();
-		button.visible = permanent;
+		WidgetUtils.setVisible(button, permanent);
 
 		this.setTooltip(button, List.of(InventoryParticles.text(action.tooltipKey())));
 		this.actions.add(button);
@@ -123,9 +123,18 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 		return this.getX() + this.valueColumn;
 	}
 
+	public boolean isSubWidgetHovered(double mouseX, double mouseY) {
+		for (AbstractWidget widget : this.widgets) {
+			if (WidgetUtils.isVisible(widget) && widget.isMouseOver(mouseX, mouseY)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public boolean isScrollWidgetHovered(double mouseX, double mouseY) {
 		for (AbstractWidget widget : this.widgets) {
-			if (widget instanceof NumberScrollWidget scrollWidget && scrollWidget.visible && scrollWidget.isMouseOver(mouseX, mouseY)) {
+			if (widget instanceof NumberScrollWidget scrollWidget && WidgetUtils.isVisible(scrollWidget) && scrollWidget.isMouseOver(mouseX, mouseY)) {
 				return true;
 			}
 		}
@@ -199,7 +208,7 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 
 		for (Map.Entry<AbstractWidget, Supplier<List<Component>>> entry : this.tooltips.entrySet()) {
 			AbstractWidget widget = entry.getKey();
-			if (!widget.visible || widget instanceof NumberScrollWidget scrollWidget && scrollWidget.isScrolling()) {
+			if (!WidgetUtils.isVisible(widget) || widget instanceof NumberScrollWidget scrollWidget && scrollWidget.isScrolling()) {
 				continue;
 			}
 			if (mouseX >= widget.getX() && mouseX <= widget.getX() + widget.getWidth() && mouseY >= widget.getY() && mouseY <= widget.getY() + widget.getHeight()) {
@@ -215,8 +224,16 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 		this.updateDisabledState();
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		this.extractRowHighlight(context, mouseX, mouseY);
 		this.extractDepthLines(context);
 		context.text(Minecraft.getInstance().font, this.label, this.getContentX(), this.getY() + 6, this.getTextColor());
@@ -233,11 +250,11 @@ public abstract class FieldRowWidget extends AbstractSubWidgetsWidget<AbstractWi
 	protected void extractSubWidgets(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		boolean hovered = this.isRowHovered(mouseX, mouseY);
 		for (Button button : this.actions) {
-			button.visible = hovered || this.permanentActions.contains(button);
+			WidgetUtils.setVisible(button, hovered || this.permanentActions.contains(button));
 		}
 
 		for (AbstractWidget widget : this.widgets) {
-			if (!widget.visible) {
+			if (!WidgetUtils.isVisible(widget)) {
 				continue;
 			}
 			WidgetUtils.render(widget, context, mouseX, mouseY, deltaTicks);

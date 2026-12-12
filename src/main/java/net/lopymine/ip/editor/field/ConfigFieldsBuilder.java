@@ -1,5 +1,6 @@
 package net.lopymine.ip.editor.field;
 
+import com.google.gson.*;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -24,6 +25,8 @@ import net.lopymine.ip.family.generation.TextureGenerationManager;
 import net.lopymine.ip.editor.nbt.EditorSamples;
 import net.lopymine.ip.editor.screen.*;
 import net.lopymine.ip.editor.screen.SpriteGridWidget.SpriteChoice;
+import net.lopymine.ip.editor.widget.*;
+import net.lopymine.ip.element.color.CustomColorProvider;
 import net.lopymine.ip.element.mod.spawner.ParticleSpawnAreaId;
 import net.lopymine.ip.element.size.*;
 import net.lopymine.ip.element.texture.*;
@@ -49,6 +52,8 @@ public class ConfigFieldsBuilder {
 	);
 
 	private static final Map<ParticleHolder, Item> LAST_ITEMS = new WeakHashMap<>();
+	private static final Map<ParticleHolder, Identifier> LAST_TAGS = new WeakHashMap<>();
+	private static final Map<Object, Map<String, Object>> VARIANT_MEMORY = new WeakHashMap<>();
 
 	private final FieldsPanelWidget panel;
 	private final Runnable onChange;
@@ -125,6 +130,11 @@ public class ConfigFieldsBuilder {
 			FieldAccess access = field.getType() == Optional.class ? FieldAccess.ofOptional(object, field) : FieldAccess.of(object, field);
 			String fieldPath = path.isEmpty() ? name : "%s.%s".formatted(path, name);
 			Scope fieldScope = object instanceof ParticleConfig ? scope.withKey(ROOT_KEYS.get(name)) : scope;
+
+			if (object instanceof CustomColorProvider && name.equals("original")) {
+				this.addColorRow(access, group, indent, fieldPath, fieldScope, getLabel(name));
+				continue;
+			}
 
 			if (familyVisual && name.equals("textures")) {
 				this.addFamilyTextures((ParticleConfig) object, access, group, indent, fieldPath, fieldScope);
@@ -257,9 +267,17 @@ public class ConfigFieldsBuilder {
 		if (toPalette == (visual.getPalette() != null)) {
 			return;
 		}
-		visual.setPalette(toPalette ? PaletteTextures.create() : null);
+		Map<String, Object> memory = VARIANT_MEMORY.computeIfAbsent(visual, (key) -> new HashMap<>());
 		if (toPalette) {
+			memory.put("static_textures", visual.getTextures());
+			visual.setPalette(memory.remove("palette_textures") instanceof PaletteTextures palette ? palette : PaletteTextures.create());
 			visual.setTextures(new ArrayList<>());
+		} else {
+			memory.put("palette_textures", visual.getPalette());
+			visual.setPalette(null);
+			if (memory.remove("static_textures") instanceof ArrayList<?> textures) {
+				visual.setTextures(new ArrayList<>(textures.stream().filter(ITexture.class::isInstance).map(ITexture.class::cast).toList()));
+			}
 		}
 		this.rebuild.run();
 	}
@@ -334,7 +352,9 @@ public class ConfigFieldsBuilder {
 		}
 
 		if (FieldValues.isText(type)) {
-			this.addValueRow(new TextRowWidget(indent, group, label, access, this.onChange), access, scope, path);
+			TextRowWidget row = new TextRowWidget(indent, group, label, access, this.onChange);
+			row.setWide(isTexturePath(path));
+			this.addValueRow(row, access, scope, path);
 			return;
 		}
 
@@ -371,6 +391,7 @@ public class ConfigFieldsBuilder {
 
 		GroupRowWidget nested = this.createGroup(group, indent, label, path, scope);
 		nested.addAction(this.createFieldAction(scope));
+		this.setObjectClipboard(nested, access, scope);
 		this.addRow(nested, scope);
 		this.objectGroups.add(nested);
 		this.walkObject(value, nested, indent + 1, path, scope);
@@ -399,6 +420,9 @@ public class ConfigFieldsBuilder {
 
 		GroupRowWidget listGroup = this.createGroup(group, indent, label, path, scope);
 		listGroup.addAction(this.createFieldAction(scope));
+		if (FieldClipboard.isSupported(elementType)) {
+			listGroup.setClipboard(this.createListClipboard(elementType, elements, sync, path, scope));
+		}
 		if (elementType != null && !this.isDisabled(scope) && createInstance(elementType) != null) {
 			listGroup.addPermanentAction(FieldAction.add(() -> {
 				Object created = createInstance(elementType);
@@ -450,6 +474,7 @@ public class ConfigFieldsBuilder {
 
 			if (FieldValues.isText(element.getClass())) {
 				TextRowWidget row = new TextRowWidget(indent + 1, listGroup, Component.literal("[%s]".formatted(i)), elementAccess, this.onChange);
+				row.setWide(isTexturePath(elementPath));
 				if (!this.isDisabled(elementScope)) {
 					if (ruleType != null && element instanceof String) {
 						row.addAction(FieldAction.togglePartial(() -> {
@@ -470,6 +495,9 @@ public class ConfigFieldsBuilder {
 
 			GroupRowWidget elementGroup = this.createGroup(listGroup, indent + 1, Component.literal("[%s]".formatted(i)), elementPath, elementScope);
 			elementGroup.setIcon(createIcon(element));
+			if (FieldClipboard.isSupported(elementType)) {
+				elementGroup.setClipboard(this.createElementClipboard(elementType, elements, index, sync, elementScope));
+			}
 			if (element instanceof ParticleHolder holder) {
 				holder.getItemOrTag().ifRight((tag) -> EditorSamples.prefill(holder, tag, EditorItems.getTagStacks(tag)));
 				elementGroup.setSamplesHolder(holder);
@@ -485,14 +513,29 @@ public class ConfigFieldsBuilder {
 					}
 					elements.add(index + 1, copy);
 					sync.run();
+					this.panel.remapGroups(path, (other) -> other > index ? other + 1 : other);
+					if (this.panel.isExpanded(elementPath) || this.panel.isCollapsed(elementPath)) {
+						this.panel.toggleGroup("%s[%s]".formatted(path, index + 1), this.panel.isExpanded(elementPath));
+					}
 					this.rebuild.run();
 				}));
 
 				elementGroup.addAction(FieldAction.delete(() -> {
 					elements.remove(index);
 					sync.run();
+					this.panel.remapGroups(path, (other) -> other == index ? -1 : other > index ? other - 1 : other);
 					this.rebuild.run();
 				}));
+
+				if (List.class.isAssignableFrom(access.type()) || element instanceof ParticleHolder) {
+					elementGroup.setReorder(new GroupRowWidget.Reorder(elements, index, (from, to) -> {
+						int target = to > from ? to - 1 : to;
+						elements.add(target, elements.remove((int) from));
+						sync.run();
+						this.panel.remapGroups(path, (other) -> getMovedIndex(other, from, target));
+						this.rebuild.run();
+					}));
+				}
 			}
 			this.addRow(elementGroup, elementScope);
 
@@ -617,6 +660,9 @@ public class ConfigFieldsBuilder {
 			return;
 		}
 
+		if (!this.panel.isExpanded(path) && !this.panel.isCollapsed(path)) {
+			this.panel.toggleGroup(path, true);
+		}
 		GroupRowWidget itemGroup = this.createGroup(group, indent, label, path, scope);
 		itemGroup.addAction(this.createFieldAction(scope));
 		this.addWholeResets(itemGroup, access, path, scope);
@@ -648,6 +694,9 @@ public class ConfigFieldsBuilder {
 			TextRowWidget row = new TextRowWidget(indent + 1, itemGroup, getLabel("tag"), tagAccess(access), this.onChange);
 			if (!this.isDisabled(scope)) {
 				row.addAction(FieldAction.pickTag(() -> this.openTagPicker(value.right().orElse(null), this.getFilterItem(holder), (tag) -> {
+					if (holder != null) {
+						EditorSamples.prefill(holder, tag, EditorItems.getTagStacks(tag));
+					}
 					access.set(Either.right(tag));
 					this.onChange.run();
 				})));
@@ -685,22 +734,49 @@ public class ConfigFieldsBuilder {
 		if (item != null && holder != null) {
 			LAST_ITEMS.put(holder, item);
 		}
+		value.right().ifPresent((tag) -> {
+			if (holder != null) {
+				LAST_TAGS.put(holder, tag);
+			}
+		});
 
+		Item lastItem = holder == null ? null : LAST_ITEMS.get(holder);
 		if (mode == itemMode) {
-			Item lastItem = holder == null ? null : LAST_ITEMS.get(holder);
+			if (holder != null) {
+				EditorSamples.clearPrefilled(holder);
+			}
 			List<Item> tagItems = value.right().map(EditorItems::getTagItems).orElse(List.of());
-			access.set(Either.left(new CachedItem(!tagItems.isEmpty() ? tagItems.get(0) : lastItem != null ? lastItem : Items.STONE)));
+			access.set(Either.left(new CachedItem(lastItem != null ? lastItem : !tagItems.isEmpty() ? tagItems.get(0) : Items.STONE)));
 		} else if (mode == tagMode) {
-			Identifier tag = item == null ? null : EditorItems.findNarrowestTag(item);
-			access.set(Either.right(tag != null ? tag : InventoryParticles.parseId("minecraft:logs")));
+			Identifier lastTag = holder == null ? null : LAST_TAGS.get(holder);
+			Identifier tag = lastTag != null ? lastTag : item == null ? null : EditorItems.findNarrowestTag(item);
+			tag = tag != null ? tag : InventoryParticles.parseId("minecraft:logs");
+			if (holder != null) {
+				EditorSamples.prefill(holder, tag, EditorItems.getTagStacks(tag));
+			}
+			access.set(Either.right(tag));
 		} else {
 			if (holder != null) {
-				List<ItemStack> stacks = value.map((cachedItem) -> item == null ? List.<ItemStack>of() : List.of(ItemStackUtils.create(item)), EditorItems::getTagStacks);
-				EditorSamples.prefill(holder, CachedItem.ANY_ID, stacks);
+				ItemStack stack = lastItem == null ? null : ItemStackUtils.create(lastItem);
+				EditorSamples.prefill(holder, CachedItem.ANY_ID, stack == null ? List.of() : List.of(stack));
+				EditorSamples.setActive(holder, findSample(holder, lastItem));
 			}
 			access.set(Either.left(CachedItem.any()));
 		}
 		this.rebuild.run();
+	}
+
+	@Nullable
+	private static ItemStack findSample(ParticleHolder holder, @Nullable Item item) {
+		if (item == null) {
+			return null;
+		}
+		for (ItemStack stack : EditorSamples.getAll(holder)) {
+			if (stack.is(item)) {
+				return stack;
+			}
+		}
+		return null;
 	}
 
 	private static List<Component> getAnyDetails(@Nullable ParticleHolder holder) {
@@ -932,7 +1008,7 @@ public class ConfigFieldsBuilder {
 		String path = folder.apply(session.getNamespace());
 		return new Workspace(
 				InventoryParticles.text(descriptionKey, path),
-				() -> session.openWorkFolder(path),
+				() -> session.openPackFolder(path),
 				() -> session.reloadResources().thenApply((ignored) -> sources.get())
 		);
 	}
@@ -1014,6 +1090,7 @@ public class ConfigFieldsBuilder {
 	private void addSize(FieldAccess access, DynamicSizesWithInterpolation size, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {
 		GroupRowWidget sizeGroup = this.createGroup(group, indent, label, path, scope);
 		sizeGroup.addAction(this.createFieldAction(scope));
+		this.setObjectClipboard(sizeGroup, access, scope);
 		this.addRow(sizeGroup, scope);
 		this.objectGroups.add(sizeGroup);
 
@@ -1046,11 +1123,11 @@ public class ConfigFieldsBuilder {
 
 		if (toStatic) {
 			DynamicSize first = size.getSizes().isEmpty() ? new DynamicSize() : size.getSizes().get(0).getObject();
-			access.set(DynamicSizesWithInterpolation.fromStatic(new StaticSize(first.getWidth(), first.getHeight())));
+			access.set(switchVariant(size, "dynamic_size", "static_size", () -> DynamicSizesWithInterpolation.fromStatic(new StaticSize(first.getWidth(), first.getHeight()))));
 		} else {
 			DynamicSize first = new DynamicSize(staticSize.getWidth(), staticSize.getHeight());
 			List<Integer2DynamicParticleSize> sizes = new ArrayList<>(List.of(new Integer2DynamicParticleSize(0, first)));
-			access.set(new DynamicSizesWithInterpolation(sizes, DynamicSizeInterpolation.LINEAR_INTERPOLATION));
+			access.set(switchVariant(size, "static_size", "dynamic_size", () -> new DynamicSizesWithInterpolation(sizes, DynamicSizeInterpolation.LINEAR_INTERPOLATION)));
 		}
 
 		this.rebuild.run();
@@ -1064,6 +1141,7 @@ public class ConfigFieldsBuilder {
 
 		GroupRowWidget variantGroup = this.createGroup(group, indent, label, path, scope);
 		variantGroup.addAction(this.createFieldAction(scope));
+		this.setObjectClipboard(variantGroup, access, scope);
 		this.addWholeResets(variantGroup, access, path, scope);
 		this.addRow(variantGroup, scope);
 
@@ -1095,15 +1173,28 @@ public class ConfigFieldsBuilder {
 				index = i;
 			}
 			options.add(new CycleRowWidget.Option(getLabel(variant.name()), null, () -> {
-				if (variant.type().isInstance(access.get())) {
+				Object current = access.get();
+				if (current == null || variant.type().isInstance(current)) {
 					return;
 				}
-				access.set(variant.factory().create());
+				String currentName = variants.stream().filter((other) -> other.type().isInstance(current)).map(Variant::name).findFirst().orElse(current.getClass().getName());
+				access.set(switchVariant(current, currentName, variant.name(), variant.factory()::create));
 				this.rebuild.run();
 			}, this.createColorDetails(variant)));
 		}
 
 		return new CycleRowWidget(indent, group, label, options, index, this.onChange);
+	}
+
+	private static Object switchVariant(Object current, String currentKey, String targetKey, Supplier<Object> factory) {
+		Map<String, Object> memory = new HashMap<>(VARIANT_MEMORY.getOrDefault(current, Map.of()));
+		memory.put(currentKey, current);
+		Object next = memory.remove(targetKey);
+		if (next == null) {
+			next = factory.get();
+		}
+		VARIANT_MEMORY.put(next, memory);
+		return next;
 	}
 
 	private FieldRowWidget createBooleanRow(FieldAccess access, @Nullable GroupRowWidget group, int indent, Component label) {
@@ -1277,6 +1368,142 @@ public class ConfigFieldsBuilder {
 		}
 
 		return null;
+	}
+
+	private void addColorRow(FieldAccess access, @Nullable GroupRowWidget group, int indent, String path, Scope scope, Component label) {
+		TextRowWidget row = new TextRowWidget(indent, group, label, access, this.onChange);
+		if (!this.isDisabled(scope)) {
+			row.addAction(FieldAction.pickColor(() -> openColorPicker(row, access)), true);
+		}
+		this.addValueRow(row, access, scope, path);
+	}
+
+	private static void openColorPicker(TextRowWidget row, FieldAccess access) {
+		if (!(ScreenUtils.current() instanceof EditorScreen screen)) {
+			return;
+		}
+		int color = 0xFFFFFFFF;
+		if (access.get() instanceof String text && text.startsWith("#")) {
+			try {
+				String hex = text.substring(1);
+				color = hex.length() == 8 ? (int) Long.parseLong(hex, 16) : 0xFF000000 | Integer.parseInt(hex, 16);
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		int x = row.getX() + row.getWidth() - ColorPickerPopup.getWidth();
+		ScreenUtils.set(new ColorPickerScreen(screen, new ColorPickerPopup(x, row.getY() + row.getHeight(), screen.width, screen.height, color, row::setText)));
+	}
+
+	private void setObjectClipboard(GroupRowWidget group, FieldAccess access, Scope scope) {
+		Class<?> type = access.type();
+		if (!FieldClipboard.isSupported(type)) {
+			return;
+		}
+		group.setClipboard(new FieldClipboard.Handler() {
+			@Override
+			@Nullable
+			public String copy() {
+				JsonElement json = FieldClipboard.encode(type, access.get());
+				return json == null ? null : FieldClipboard.write(type, false, json);
+			}
+
+			@Override
+			public boolean paste(FieldClipboard.Payload payload) {
+				if (ConfigFieldsBuilder.this.isDisabled(scope) || payload.list() || !payload.is(type)) {
+					return false;
+				}
+				Object value = FieldClipboard.decode(type, payload.value());
+				if (value == null) {
+					return false;
+				}
+				access.set(value);
+				ConfigFieldsBuilder.this.onChange.run();
+				ConfigFieldsBuilder.this.rebuild.run();
+				return true;
+			}
+		});
+	}
+
+	private FieldClipboard.Handler createListClipboard(Class<?> type, List<Object> elements, Runnable sync, String path, Scope scope) {
+		return new FieldClipboard.Handler() {
+			@Override
+			@Nullable
+			public String copy() {
+				JsonArray array = new JsonArray();
+				for (Object element : elements) {
+					JsonElement json = FieldClipboard.encode(type, element);
+					if (json == null) {
+						return null;
+					}
+					array.add(json);
+				}
+				return FieldClipboard.write(type, true, array);
+			}
+
+			@Override
+			public boolean paste(FieldClipboard.Payload payload) {
+				if (ConfigFieldsBuilder.this.isDisabled(scope) || !payload.is(type)) {
+					return false;
+				}
+				List<JsonElement> values = payload.list() && payload.value() instanceof JsonArray array ? array.asList() : List.of(payload.value());
+				List<Object> pasted = new ArrayList<>();
+				for (JsonElement json : values) {
+					Object value = FieldClipboard.decode(type, json);
+					if (value == null) {
+						return false;
+					}
+					pasted.add(value);
+				}
+				elements.addAll(pasted);
+				sync.run();
+				ConfigFieldsBuilder.this.panel.toggleGroup(path, true);
+				ConfigFieldsBuilder.this.rebuild.run();
+				return true;
+			}
+		};
+	}
+
+	private FieldClipboard.Handler createElementClipboard(Class<?> type, List<Object> elements, int index, Runnable sync, Scope scope) {
+		return new FieldClipboard.Handler() {
+			@Override
+			@Nullable
+			public String copy() {
+				JsonElement json = FieldClipboard.encode(type, elements.get(index));
+				return json == null ? null : FieldClipboard.write(type, false, json);
+			}
+
+			@Override
+			public boolean paste(FieldClipboard.Payload payload) {
+				if (ConfigFieldsBuilder.this.isDisabled(scope) || payload.list() || !payload.is(type)) {
+					return false;
+				}
+				Object value = FieldClipboard.decode(type, payload.value());
+				if (value == null) {
+					return false;
+				}
+				elements.set(index, value);
+				sync.run();
+				ConfigFieldsBuilder.this.rebuild.run();
+				return true;
+			}
+		};
+	}
+
+	private static boolean isTexturePath(String path) {
+		return path.contains("textures[") || path.contains("templates[");
+	}
+
+	private static int getMovedIndex(int index, int from, int to) {
+		if (index == from) {
+			return to;
+		}
+		if (from < to && index > from && index <= to) {
+			return index - 1;
+		}
+		if (to < from && index >= to && index < from) {
+			return index + 1;
+		}
+		return index;
 	}
 
 	private static void applyCollection(FieldAccess access, List<Object> elements) {

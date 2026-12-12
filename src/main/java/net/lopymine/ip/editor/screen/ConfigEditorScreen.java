@@ -136,7 +136,9 @@ public class ConfigEditorScreen extends EditorScreen {
 				"editor.config.preview.reset_position.tooltip",
 				"editor.config.preview.left_click",
 				"editor.config.preview.right_click",
-				"editor.config.preview.middle_click"
+				"editor.config.preview.middle_click",
+				"editor.config.preview.scroll",
+				"editor.config.preview.pan"
 		));
 
 		List<Button> copyRow = this.addButtonRow(panelX, firstRow, panelWidth,
@@ -171,6 +173,7 @@ public class ConfigEditorScreen extends EditorScreen {
 		);
 
 		this.addReturnToGameButton();
+		this.addOpenFolderButton(this.edited.getSession(), this.edited::getTargetFile);
 
 		this.rebuildPanel();
 		if (previousPanel != null) {
@@ -450,6 +453,26 @@ public class ConfigEditorScreen extends EditorScreen {
 	}
 
 	private void done() {
+		if (!this.edited.isChangedExternally()) {
+			this.save();
+			return;
+		}
+		ScreenUtils.set(new MossyConfirmScreen(
+				(confirmed) -> {
+					if (confirmed) {
+						this.save();
+						return;
+					}
+					ScreenUtils.set(this);
+				},
+				InventoryParticles.text("editor.external_change.title").withStyle(ChatFormatting.GOLD),
+				InventoryParticles.text("editor.external_change.message").append("\n").append(Component.literal(this.edited.getPackRelativePath()).withStyle(ChatFormatting.GRAY)),
+				InventoryParticles.text("editor.external_change.overwrite"),
+				CommonComponents.GUI_CANCEL
+		));
+	}
+
+	private void save() {
 		try {
 			this.edited.apply();
 		} catch (IOException e) {
@@ -467,20 +490,49 @@ public class ConfigEditorScreen extends EditorScreen {
 		return holder == null ? ItemStack.EMPTY : EditorItems.getHolderDisplayStack(holder);
 	}
 
-	private void renderUnknownItem(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+	private void renderUnknownItem(GuiGraphicsExtractor context) {
 		ParticleHolder holder = this.getActiveHolder();
 		if (holder == null || EditorItems.hasNoTarget(holder.getItemOrTag())) {
 			return;
 		}
+		EditorItems.renderUnknown(context, (int) this.previewHandle.getX() - 8, (int) this.previewHandle.getY() - 8);
+	}
 
-		int x = (int) this.previewHandle.getX() - 8;
-		int y = (int) this.previewHandle.getY() - 8;
-		EditorItems.renderUnknown(context, x, y);
-
-		if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+	private void renderUnknownItemTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+		ParticleHolder holder = this.getActiveHolder();
+		if (holder == null || EditorItems.hasNoTarget(holder.getItemOrTag()) || !this.getPreviewStack().isEmpty()) {
+			return;
+		}
+		if (this.previewHandle.isAreaHovered(mouseX, mouseY) && this.previewHandle.isItemHovered(mouseX, mouseY)) {
 			CursorTooltipPositioner.render(context, EditorItems.getUnknownTooltip(holder.getItemOrTag()), mouseX, mouseY);
 		}
 	}
+
+	@Override
+	protected boolean onScrolled(double mouseX, double mouseY, double amount) {
+		return this.previewHandle.mouseScrolled(mouseX, mouseY, amount);
+	}
+
+	@Override
+	protected boolean onDragged(double mouseX, double mouseY, double deltaX, double deltaY) {
+		return this.previewHandle.mouseDragged(mouseX, mouseY, deltaX, deltaY);
+	}
+
+	@Override
+	protected void onReleased(double mouseX, double mouseY) {
+		this.previewHandle.mouseReleased();
+	}
+
+	@Override
+	protected boolean onCopy(int mouseX, int mouseY) {
+		return FieldClipboard.copyHovered(this.panelWidget, mouseX, mouseY);
+	}
+
+	@Override
+	protected boolean onPaste(int mouseX, int mouseY) {
+		return FieldClipboard.pasteHovered(this.panelWidget, mouseX, mouseY);
+	}
+
 
 	//? if >=1.21.11 {
 	@Override
@@ -528,15 +580,19 @@ public class ConfigEditorScreen extends EditorScreen {
 		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.previewHeight - border);
 
 		ItemStack stack = this.getPreviewStack();
+		this.previewHandle.push(context);
 		if (stack.isEmpty()) {
-			this.renderUnknownItem(context, mouseX, mouseY);
+			this.renderUnknownItem(context);
 		} else {
 			context.item(stack, (int) this.previewHandle.getX() - 8, (int) this.previewHandle.getY() - 8);
 		}
 
 		this.renderer.advance(this.previewHandle.getX(), this.previewHandle.getY(), stack);
 		this.renderer.render(context);
+		this.previewHandle.pop(context);
 		context.disableScissor();
+		this.previewHandle.renderZoomLabel(context, this.font);
+		this.renderUnknownItemTooltip(context, mouseX, mouseY);
 
 		this.renderNbtStatus(context, mouseX, mouseY);
 

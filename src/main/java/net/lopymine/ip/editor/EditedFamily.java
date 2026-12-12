@@ -24,6 +24,7 @@ public class EditedFamily implements EditedSource {
 
 	private String path;
 	private boolean dirty;
+	private FileStamp stamp;
 
 	private EditedFamily(PackEditSession session, FamilyParticleConfig config, String namespace, String path, @Nullable FamilyParticleConfig originalConfig, @Nullable EditorConfigEntry overridden) {
 		this.session = session;
@@ -33,6 +34,7 @@ public class EditedFamily implements EditedSource {
 		this.originalConfig = originalConfig;
 		this.overridden = overridden;
 		this.config.setLocation(this.getId());
+		this.stamp = FileStamp.of(this.getTargetFile());
 		EditorFamiliesIndex.applyParents(session, this.config);
 		if (this.originalConfig != null) {
 			EditorFamiliesIndex.applyParents(session, this.originalConfig);
@@ -91,10 +93,19 @@ public class EditedFamily implements EditedSource {
 		return this.originalConfig == null ? null : FieldValues.copy(FieldPath.resolve(this.originalConfig, path));
 	}
 
+	public Path getTargetFile() {
+		return this.session.getPackFolder().resolve(this.getPackRelativePath());
+	}
+
+	public boolean isChangedExternally() {
+		return this.stamp.isChangedExternally(this.getTargetFile());
+	}
+
 	public void apply() throws IOException {
-		Path file = this.session.getWorkFolder().resolve(this.getPackRelativePath());
+		Path file = this.getTargetFile();
 		Files.createDirectories(file.getParent());
 		Files.writeString(file, EditorFamiliesIndex.write(this.config), StandardCharsets.UTF_8);
+		this.stamp = FileStamp.of(file);
 		this.dirty = false;
 		this.session.markDirty();
 	}

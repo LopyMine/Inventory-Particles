@@ -53,6 +53,7 @@ public class FamiliesSelectionScreen extends EditorScreen {
 
 	@Override
 	protected void init() {
+		this.session.invalidateIndexes();
 		this.coverage = FamilyCoverage.create(this.session, null, null);
 		this.stats = this.coverage.computeStats();
 
@@ -107,6 +108,7 @@ public class FamiliesSelectionScreen extends EditorScreen {
 			this.listWidget.select(previous.id());
 		}
 		this.addReturnToGameButton();
+		this.addOpenFolderButton(this.session, this.session::getPackFolder);
 	}
 
 	private Component getSearchModeText() {
@@ -231,6 +233,12 @@ public class FamiliesSelectionScreen extends EditorScreen {
 
 	private class FamilyEntry extends ConfigListEntry<FamilyEntry> {
 
+		@Override
+		protected void onDoubleClicked() {
+			FamiliesSelectionScreen.this.listWidget.setSelected(this);
+			FamiliesSelectionScreen.this.confirm();
+		}
+
 		@Nullable
 		private final Family family;
 		@Nullable
@@ -257,7 +265,7 @@ public class FamiliesSelectionScreen extends EditorScreen {
 					FamiliesSelectionScreen.this.font,
 					this.getContentX(),
 					this.getContentY(),
-					this.getContentRight() - this.getContentX(),
+					this.getEntryWidth(),
 					this.getContentHeight(),
 					this.icon,
 					Component.literal(this.entry.getShortPath()),

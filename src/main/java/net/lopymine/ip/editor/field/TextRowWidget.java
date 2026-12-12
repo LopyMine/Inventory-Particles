@@ -17,6 +17,8 @@ public class TextRowWidget extends FieldRowWidget {
 	@Nullable
 	private final NumberScrollWidget scrollWidget;
 
+	private boolean wide;
+
 	public TextRowWidget(int indent, @Nullable GroupRowWidget group, Component label, FieldAccess access, Runnable onChange) {
 		super(indent, group, label);
 		this.access = access;
@@ -78,9 +80,19 @@ public class TextRowWidget extends FieldRowWidget {
 		this.onChange.run();
 	}
 
+	public void setText(String text) {
+		this.editBox.setValue(text);
+	}
+
+	public void setWide(boolean wide) {
+		this.wide = wide;
+	}
+
 	@Override
 	protected int getValueWidth() {
-		return MIN_VALUE_WIDTH + getScrollWidgetOffset(this.scrollWidget);
+		float wideScale = 1.8F;
+		int width = this.wide ? Math.round(MIN_VALUE_WIDTH * wideScale) : MIN_VALUE_WIDTH;
+		return width + getScrollWidgetOffset(this.scrollWidget);
 	}
 
 	@Override

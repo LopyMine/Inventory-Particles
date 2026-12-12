@@ -6,10 +6,11 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
+import net.lopymine.ip.atlas.*;
 import net.lopymine.ip.client.InventoryParticlesClient;
 import net.lopymine.ip.element.texture.provider.ITextureProvider;
 import net.lopymine.ip.t2o.Texture2ObjectsManager;
+import net.lopymine.ip.utils.DynamicTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.*;
 import net.minecraft.network.chat.Component;
@@ -37,9 +38,8 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 
 	public EditorPackResources(PackEditSession session) {
 		this.session = session;
-		this.atlas = new TextureAtlas(ATLAS_ID);
+		this.atlas = OtherAtlasManager.createAtlas(ATLAS_ID);
 
-		Minecraft.getInstance().getTextureManager().register(ATLAS_ID, this.atlas);
 		InventoryParticlesAtlasManager.setSPRITE_OVERRIDE(this);
 
 		this.reload();
@@ -92,11 +92,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 		Identifier textureId = InventoryParticles.id("editor_textures/%s/%s".formatted(id.getNamespace(), id.getPath()));
 		try (InputStream stream = resource.get().open()) {
 			NativeImage image = NativeImage.read(stream);
-			//? if >=1.21.11 {
-			Minecraft.getInstance().getTextureManager().register(textureId, new DynamicTexture(textureId::toString, image));
-			//?} else {
-			/*Minecraft.getInstance().getTextureManager().register(textureId, new DynamicTexture(image));
-			*///?}
+			DynamicTextures.register(textureId, image);
 			return textureId;
 		} catch (IOException e) {
 			InventoryParticlesClient.LOGGER.warn("Failed to read working texture \"{}\":", id, e);
@@ -107,7 +103,7 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 	private void releaseWorkingTextures() {
 		this.workingTextures.forEach((id, textureId) -> {
 			if (!id.equals(textureId)) {
-				Minecraft.getInstance().getTextureManager().release(textureId);
+				DynamicTextures.release(textureId);
 			}
 		});
 		this.workingTextures.clear();
@@ -125,9 +121,9 @@ public class EditorPackResources implements InventoryParticlesAtlasManager.Sprit
 
 		//? if >=1.21.1 {
 		PackLocationInfo location = new PackLocationInfo(packId, Component.literal(packName), PackSource.BUILT_IN, Optional.empty());
-		return new PathPackResources(location, this.session.getWorkFolder());
+		return new PathPackResources(location, this.session.getPackFolder());
 		//?} else {
-		/*return new PathPackResources(packId, this.session.getWorkFolder(), true);
+		/*return new PathPackResources(packId, this.session.getPackFolder(), true);
 		*///?}
 	}
 

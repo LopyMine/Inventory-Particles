@@ -29,7 +29,12 @@
 		"TextureAtlasMixin",
 		//?}
 
+		//? if >=26.4 {
+		"AbstractContainerScreenAccessor",
+		//?}
+
 		"yacl.GuiUtilsMixin",
+		"CreativeSlotWrapperAccessor",
 		"AtlasLoaderMixin",
 		"HandledScreenMixin",
 		"KeyboardHandlerMixin",

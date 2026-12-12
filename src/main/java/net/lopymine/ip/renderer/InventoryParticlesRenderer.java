@@ -43,8 +43,13 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 
 	public void init() {
 		this.cursor = new InventoryCursor();
-		double mouseX = Minecraft.getInstance().mouseHandler.xpos() * Minecraft.getInstance().getWindow().getGuiScaledWidth() / Minecraft.getInstance().getWindow().getScreenWidth();
+		//? if >=26.4 {
+		double mouseX = Minecraft.getInstance().mouseHandler.getScaledXPos(Minecraft.getInstance().getWindow());
+		double mouseY = Minecraft.getInstance().mouseHandler.getScaledYPos(Minecraft.getInstance().getWindow());
+		//?} else {
+		/*double mouseX = Minecraft.getInstance().mouseHandler.xpos() * Minecraft.getInstance().getWindow().getGuiScaledWidth() / Minecraft.getInstance().getWindow().getScreenWidth();
 		double mouseY = Minecraft.getInstance().mouseHandler.ypos() * Minecraft.getInstance().getWindow().getGuiScaledHeight() / Minecraft.getInstance().getWindow().getScreenHeight();
+		*///?}
 
 		this.cursor.setMouseX(mouseX);
 		this.cursor.setX(mouseX);
@@ -161,14 +166,13 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 			return;
 		}
 		this.runSoft(() -> {
-			List<IParticleSpawner> spawners = StackSpawnersResolver.resolve(stack.isEmpty() ? slot.getItem() : stack);
+			ItemStack actionStack = stack.isEmpty() ? slot.getItem() : stack;
+			List<IParticleSpawner> spawners = StackSpawnersResolver.resolve(actionStack);
 			if (spawners.isEmpty()) {
 				return;
 			}
 			ParticleSpawnContext context = ParticleSpawnContext.guiActionSlot(slot, inventoryX, inventoryY);
-			if (context.getStack().isEmpty()) {
-				context.setStack(stack);
-			}
+			context.setStack(actionStack);
 			for (IParticleSpawner spawner : spawners) {
 				for (InventoryParticle particle : spawner.spawn(context)) {
 					this.addPendingElement(particle);

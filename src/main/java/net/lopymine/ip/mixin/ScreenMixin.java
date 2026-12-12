@@ -24,6 +24,10 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+//? if >=26.4 {
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+//?}
+
 @Mixin(Screen.class)
 public class ScreenMixin {
 
@@ -34,9 +38,11 @@ public class ScreenMixin {
 	@Inject(
 			at = @At(
 					value = "INVOKE",
-					//? if >=26.1 {
-					target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
-					//?} else {
+					//? if >=26.4 {
+					target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+					//?} elif >=26.1 {
+					/*target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+					*///?} else {
 					/*target = "Lnet/minecraft/client/gui/screens/Screen;render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
 					*///?}
 					shift = Shift.AFTER
@@ -49,7 +55,13 @@ public class ScreenMixin {
 			/*method = "renderWithTooltip"
 			*///?}
 	)
-	private void renderInventoryParticles(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+	//? if >=26.4 {
+	private void renderInventoryParticles(GuiGraphicsExtractor context, CallbackInfo ci) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+	//?} else {
+	/*private void renderInventoryParticles(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+	*///?}
 		InventoryParticlesMainConfig config = InventoryParticlesConfig.getInstance().getMainConfig();
 		if (!config.isModEnabled()) {
 			return;
@@ -58,7 +70,12 @@ public class ScreenMixin {
 		Screen screen = (Screen) (Object) this;
 		if (screen instanceof AbstractContainerScreen<?> handledScreen) {
 			InventoryCursor cursor = InventoryParticlesRenderer.getInstance().getCursor();
-			cursor.setHoveredSlot(handledScreen.hoveredSlot);
+			//? if >=26.4 {
+			SlotWidget hoveredSlot = ((AbstractContainerScreenAccessor) handledScreen).inventoryParticles$getHoveredSlot();
+			cursor.setHoveredSlot(hoveredSlot == null ? null : hoveredSlot.slot());
+			//?} else {
+			/*cursor.setHoveredSlot(handledScreen.hoveredSlot);
+			*///?}
 		}
 
 		//? if >=1.21.5 {
@@ -120,10 +137,10 @@ public class ScreenMixin {
 
 		int linkingX = this.width - 5 - 8;
 		int linkingY = 5;
-		if (screen instanceof EditorScreen editorScreen && editorScreen.getReturnButton() != null) {
+		if (screen instanceof EditorScreen editorScreen && editorScreen.getTopButton() != null) {
 			int linkingOffset = 4;
-			linkingX = editorScreen.getReturnButton().getX() - 8 - linkingOffset;
-			linkingY = editorScreen.getReturnButton().getY();
+			linkingX = editorScreen.getTopButton().getX() - 8 - linkingOffset;
+			linkingY = editorScreen.getTopButton().getY();
 		}
 		ParticlesLinkingInfo.render(context, linkingX, linkingY, mouseX, mouseY);
 		InventoryParticlesRenderer.getInstance().render(context, tickProgress);

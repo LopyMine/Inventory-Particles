@@ -216,6 +216,7 @@ public class FamilyEditorScreen extends EditorScreen {
 		}
 
 		this.addReturnToGameButton();
+		this.addOpenFolderButton(this.edited.getSession(), this.edited::getTargetFile);
 	}
 
 	private int getSegmentContentTop() {
@@ -357,6 +358,26 @@ public class FamilyEditorScreen extends EditorScreen {
 	}
 
 	private void done() {
+		if (!this.edited.isChangedExternally()) {
+			this.save();
+			return;
+		}
+		ScreenUtils.set(new MossyConfirmScreen(
+				(confirmed) -> {
+					if (confirmed) {
+						this.save();
+						return;
+					}
+					ScreenUtils.set(this);
+				},
+				InventoryParticles.text("editor.external_change.title").withStyle(ChatFormatting.GOLD),
+				InventoryParticles.text("editor.external_change.message").append("\n").append(Component.literal(this.edited.getPackRelativePath()).withStyle(ChatFormatting.GRAY)),
+				InventoryParticles.text("editor.external_change.overwrite"),
+				CommonComponents.GUI_CANCEL
+		));
+	}
+
+	private void save() {
 		try {
 			this.edited.apply();
 		} catch (IOException e) {
@@ -425,7 +446,7 @@ public class FamilyEditorScreen extends EditorScreen {
 			return;
 		}
 		State state = this.preview.getState();
-		this.templatesWidget.visible = state == State.READY;
+		WidgetUtils.setVisible(this.templatesWidget, state == State.READY);
 		if (this.templatesGeneration == this.preview.getGeneration() && this.templatesState == state) {
 			return;
 		}
@@ -458,12 +479,15 @@ public class FamilyEditorScreen extends EditorScreen {
 		}
 
 		context.enableScissor(this.previewX + border, this.previewY + border, this.previewX + this.previewWidth - border, this.previewY + this.liveHeight - border);
+		this.previewHandle.push(context);
 		context.item(stack, (int) this.previewHandle.getX() - 8, (int) this.previewHandle.getY() - 8);
 		if (holder != null) {
 			this.renderer.advance(this.previewHandle.getX(), this.previewHandle.getY(), stack);
 			this.renderer.render(context);
 		}
+		this.previewHandle.pop(context);
 		context.disableScissor();
+		this.previewHandle.renderZoomLabel(context, this.font);
 
 		String problemKey = this.preview.getProblemKey();
 		if (problemKey != null) {
@@ -503,7 +527,7 @@ public class FamilyEditorScreen extends EditorScreen {
 			int pixelRight = left + (pixelX + 1) * size / imageSize;
 			int pixelUpper = upper + pixelY * size / imageSize;
 			int pixelLower = upper + (pixelY + 1) * size / imageSize;
-			context.fill(pixelLeft, pixelUpper, Math.max(pixelLeft + 1, pixelRight), Math.max(pixelUpper + 1, pixelLower), EditorStyle.ACCENT_MASK_COLOR);
+			EditorStyle.fillInverted(context, pixelLeft, pixelUpper, Math.max(pixelLeft + 1, pixelRight), Math.max(pixelUpper + 1, pixelLower));
 		}
 	}
 
@@ -525,8 +549,37 @@ public class FamilyEditorScreen extends EditorScreen {
 	}
 	*///?}
 
+	private boolean isPreviewActive() {
+		return this.tab == Tab.PREVIEW && this.preview.getState() == State.READY;
+	}
+
+	@Override
+	protected boolean onScrolled(double mouseX, double mouseY, double amount) {
+		return this.isPreviewActive() && this.previewHandle.mouseScrolled(mouseX, mouseY, amount);
+	}
+
+	@Override
+	protected boolean onDragged(double mouseX, double mouseY, double deltaX, double deltaY) {
+		return this.previewHandle.mouseDragged(mouseX, mouseY, deltaX, deltaY);
+	}
+
+	@Override
+	protected void onReleased(double mouseX, double mouseY) {
+		this.previewHandle.mouseReleased();
+	}
+
+	@Override
+	protected boolean onCopy(int mouseX, int mouseY) {
+		return FieldClipboard.copyHovered(this.panelWidget, mouseX, mouseY);
+	}
+
+	@Override
+	protected boolean onPaste(int mouseX, int mouseY) {
+		return FieldClipboard.pasteHovered(this.panelWidget, mouseX, mouseY);
+	}
+
 	private boolean handlePreviewClick(int mouseX, int mouseY, int button) {
-		if (this.tab != Tab.PREVIEW || this.preview.getState() != State.READY) {
+		if (!this.isPreviewActive()) {
 			return false;
 		}
 		return this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> this.renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), this.getPreviewStack(), single));

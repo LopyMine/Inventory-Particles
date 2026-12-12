@@ -67,7 +67,7 @@ public class EditorItems {
 		//? if >=1.21.4 {
 		BuiltInRegistries.ITEM.getTags().forEach((tag) -> tags.put(tag.key().location(), tag.stream().map(Holder::value).toList()));
 		//?} else {
-		/*BuiltInRegistries.ITEM.getTags().forEach((pair) -> tags.put(pair.getFirst().location(), pair.getSecond().stream().map(Holder::value).toList()));
+		/*BuiltInRegistries.ITEM.getTags().forEach((pair) -> tags.put(pair.getFirst().identifier(), pair.getSecond().stream().map(Holder::value).toList()));
 		*///?}
 		tags.values().removeIf(List::isEmpty);
 		return tags;

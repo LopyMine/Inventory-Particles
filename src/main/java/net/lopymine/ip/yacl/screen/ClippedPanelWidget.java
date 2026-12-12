@@ -30,13 +30,21 @@ public class ClippedPanelWidget extends AbstractSubWidgetsWidget<AbstractWidget>
 		super(x, y, width, height, Component.literal(""));
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		BackgroundRenderer.drawTransparencyBackground(context, this.getX(), this.getY(), this.getWidth(), this.getHeight(), false);
 
 		context.enableScissor(this.getX() + 2, this.getY() + 2, this.getX() + this.getWidth() - 2, this.getY() + this.getHeight() - 2);
 		for (AbstractWidget widget : this.widgets) {
-			if (!widget.visible || this.isOutOfView(widget)) {
+			if (!WidgetUtils.isVisible(widget) || this.isOutOfView(widget)) {
 				continue;
 			}
 			WidgetUtils.render(widget, context, mouseX, mouseY, deltaTicks);
@@ -63,7 +71,7 @@ public class ClippedPanelWidget extends AbstractSubWidgetsWidget<AbstractWidget>
 		}
 
 		for (AbstractWidget widget : this.widgets) {
-			if (!widget.visible || this.isOutOfView(widget) || !(widget instanceof TooltipProvider provider)) {
+			if (!WidgetUtils.isVisible(widget) || this.isOutOfView(widget) || !(widget instanceof TooltipProvider provider)) {
 				continue;
 			}
 

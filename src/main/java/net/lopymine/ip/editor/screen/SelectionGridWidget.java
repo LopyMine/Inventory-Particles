@@ -7,6 +7,7 @@ import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
 import net.lopymine.ip.utils.InputUtils;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -188,12 +189,21 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 		return this.getX() + this.getWidth() - PADDING + 2 - this.scrollbarWidth();
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractScrollbar(GuiGraphicsExtractor context) {
+	//?} else {
+	/*@Override
 	protected void extractScrollbar(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+	*///?}
 		this.setY(this.getY() + SCROLLBAR_INSET);
 		this.height -= SCROLLBAR_INSET * 2;
 
-		super.extractScrollbar(context, mouseX, mouseY);
+		//? if >=26.4 {
+		super.extractScrollbar(context);
+		//?} else {
+		/*super.extractScrollbar(context, mouseX, mouseY);
+		*///?}
 
 		this.height += SCROLLBAR_INSET * 2;
 		this.setY(this.getY() - SCROLLBAR_INSET);
@@ -204,8 +214,16 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 		return index >= 0 && index < this.entries.size() ? this.entries.get(index) : null;
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		int scroll = (int) this.scrollAmount();
 		int columns = this.getColumns();
 		int top = this.getY() + PADDING;
@@ -254,7 +272,11 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 
 		context.disableScissor();
 
-		this.extractScrollbar(context, mouseX, mouseY);
+		//? if >=26.4 {
+		this.extractScrollbar(context);
+		//?} else {
+		/*this.extractScrollbar(context, mouseX, mouseY);
+		*///?}
 
 		if (this.entries.isEmpty()) {
 			EditorStyle.drawCenteredLines(context, Minecraft.getInstance().font, this.getEmptyText(), this.getX() + this.getWidth() / 2, this.getY() + this.getHeight() / 2, this.getWidth() - PADDING * 4, EditorStyle.SECONDARY_TEXT_COLOR);
@@ -283,7 +305,7 @@ public abstract class SelectionGridWidget<T> extends EditorScrollArea {
 	}
 
 	private boolean isOverlayHovered(double mouseX, double mouseY) {
-		return this.overlay != null && this.overlay.visible && this.overlay.isMouseOver(mouseX, mouseY);
+		return this.overlay != null && WidgetUtils.isVisible(this.overlay) && this.overlay.isMouseOver(mouseX, mouseY);
 	}
 
 	private static void drawBorder(GuiGraphicsExtractor context, int x, int y, int color) {

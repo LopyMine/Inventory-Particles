@@ -454,7 +454,7 @@ public class NbtConditionsScreen extends EditorScreen {
 			actions.get(index).run();
 		});
 		this.menu.setOptions(labels, -1, this.height);
-		this.menu.visible = true;
+		WidgetUtils.setVisible(this.menu, true);
 	}
 
 	private boolean clickSlot(double mouseX, double mouseY) {
@@ -479,7 +479,7 @@ public class NbtConditionsScreen extends EditorScreen {
 	*///?}
 		this.lastMouseX = mouseX;
 		this.lastMouseY = mouseY;
-		if (this.menu != null && this.menu.visible) {
+		if (this.menu != null && WidgetUtils.isVisible(this.menu)) {
 			//? if >=1.21.11 {
 			if (this.menu.mouseClicked(event, doubled)) {
 			//?} else {
@@ -503,7 +503,7 @@ public class NbtConditionsScreen extends EditorScreen {
 	//? if >=1.21.1 {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if (this.menu != null && this.menu.visible && this.menu.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
+		if (this.menu != null && WidgetUtils.isVisible(this.menu) && this.menu.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
 			return true;
 		}
 		double amount = verticalAmount != 0 ? verticalAmount : horizontalAmount;
@@ -516,7 +516,7 @@ public class NbtConditionsScreen extends EditorScreen {
 	//?} else {
 	/*@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
-		if (this.menu != null && this.menu.visible && this.menu.mouseScrolled(mouseX, mouseY, verticalAmount)) {
+		if (this.menu != null && WidgetUtils.isVisible(this.menu) && this.menu.mouseScrolled(mouseX, mouseY, verticalAmount)) {
 			return true;
 		}
 		if (verticalAmount != 0 && this.isOverSlots(mouseX, mouseY)) {
@@ -538,7 +538,7 @@ public class NbtConditionsScreen extends EditorScreen {
 
 	@Override
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		boolean blocked = this.menu != null && this.menu.visible && this.menu.isMouseOver(mouseX, mouseY);
+		boolean blocked = this.menu != null && WidgetUtils.isVisible(this.menu) && this.menu.isMouseOver(mouseX, mouseY);
 		int screenMouseX = blocked ? -1 : mouseX;
 		int screenMouseY = blocked ? -1 : mouseY;
 
@@ -559,7 +559,7 @@ public class NbtConditionsScreen extends EditorScreen {
 			}
 		}
 
-		if (this.menu != null && this.menu.visible) {
+		if (this.menu != null && WidgetUtils.isVisible(this.menu)) {
 			WidgetUtils.pushAbove(context);
 			WidgetUtils.render(this.menu, context, mouseX, mouseY, deltaTicks);
 			WidgetUtils.popAbove(context);

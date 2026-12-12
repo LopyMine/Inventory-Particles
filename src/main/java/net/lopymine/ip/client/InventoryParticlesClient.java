@@ -13,6 +13,10 @@ import net.minecraft.network.chat.MutableComponent;
 import net.lopymine.ip.InventoryParticles;
 import net.minecraft.sounds.SoundEvents;
 
+//? if >=26.4 {
+import net.minecraft.core.Holder;
+//?}
+
 public class InventoryParticlesClient {
 
 	public static MossyLogger LOGGER = InventoryParticles.LOGGER.extend("Client");
@@ -46,7 +50,11 @@ public class InventoryParticlesClient {
 		/*chat.addMessage(message);
 		 *///?}
 
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, 1.5F));
+		//? if >=26.4 {
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.EXPERIENCE_ORB_PICKUP), 1.0F, 1.5F));
+		//?} else {
+		/*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, 1.5F));
+		*///?}
 
 		if (!MossyLoader.isDevelopmentEnvironment()) {
 			InventoryParticlesConfig.getInstance().setTest210(true);

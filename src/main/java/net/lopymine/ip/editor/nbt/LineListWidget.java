@@ -4,6 +4,7 @@ import java.util.*;
 import lombok.Getter;
 import net.lopymine.ip.editor.EditorStyle;
 import net.lopymine.ip.editor.widget.EditorScrollArea;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -64,20 +65,36 @@ public abstract class LineListWidget<T> extends EditorScrollArea {
 		return this.getX() + this.getWidth() - PADDING + 2 - this.scrollbarWidth();
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractScrollbar(GuiGraphicsExtractor context) {
+	//?} else {
+	/*@Override
 	protected void extractScrollbar(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+	*///?}
 		int inset = 2;
 		this.setY(this.getY() + inset);
 		this.height -= inset * 2;
 
-		super.extractScrollbar(context, mouseX, mouseY);
+		//? if >=26.4 {
+		super.extractScrollbar(context);
+		//?} else {
+		/*super.extractScrollbar(context, mouseX, mouseY);
+		*///?}
 
 		this.height += inset * 2;
 		this.setY(this.getY() - inset);
 	}
 
+	//? if >=26.4 {
 	@Override
+	protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+	//?} else {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
 		Font font = Minecraft.getInstance().font;
 		int scroll = (int) this.scrollAmount();
 		int top = this.getY() + PADDING;
@@ -100,7 +117,11 @@ public abstract class LineListWidget<T> extends EditorScrollArea {
 		}
 
 		context.disableScissor();
-		this.extractScrollbar(context, mouseX, mouseY);
+		//? if >=26.4 {
+		this.extractScrollbar(context);
+		//?} else {
+		/*this.extractScrollbar(context, mouseX, mouseY);
+		*///?}
 
 		Component empty = this.getEmptyText();
 		if (this.lines.isEmpty() && empty != null) {

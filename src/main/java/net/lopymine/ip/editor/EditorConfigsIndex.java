@@ -23,7 +23,7 @@ public class EditorConfigsIndex {
 	public static List<EditorConfigEntry> ofPack(PackEditSession session) {
 		List<EditorConfigEntry> entries = new ArrayList<>();
 
-		Path assets = session.getWorkFolder().resolve("assets");
+		Path assets = session.getPackFolder().resolve("assets");
 		if (!Files.isDirectory(assets)) {
 			return entries;
 		}
@@ -31,7 +31,7 @@ public class EditorConfigsIndex {
 		try (Stream<Path> namespaces = Files.list(assets)) {
 			for (Path namespaceFolder : namespaces.filter(Files::isDirectory).toList()) {
 				String namespace = namespaceFolder.getFileName().toString();
-				Path particles = session.getWorkFolder().resolve(ParticlesPackLayout.particlesFolder(namespace));
+				Path particles = session.getPackFolder().resolve(ParticlesPackLayout.particlesFolder(namespace));
 				if (!Files.isDirectory(particles)) {
 					continue;
 				}
@@ -54,13 +54,12 @@ public class EditorConfigsIndex {
 
 	public static List<EditorConfigEntry> ofOthers(PackEditSession session) {
 		Map<Identifier, String> sourcePacks = ParticlesConfigsManager.getInstance().getSourcePacks();
-		String editedPackId = ParticlesPacksManager.FILE_PACK_PREFIX + session.getPackName();
 
 		List<EditorConfigEntry> entries = new ArrayList<>();
 
 		ParticlesConfigsManager.REGISTERED_CONFIGS.forEach((id, configs) -> {
 			String sourcePackId = sourcePacks.getOrDefault(id, "unknown");
-			if (sourcePackId.equals(editedPackId)) {
+			if (session.isOwnPack(sourcePackId)) {
 				return;
 			}
 

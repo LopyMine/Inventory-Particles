@@ -1,11 +1,13 @@
 package net.lopymine.ip.editor.widget;
 
+import java.nio.file.*;
 import java.util.*;
 import java.util.function.*;
 import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.EditorReturnSession;
+import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
 import net.lopymine.mossylib.yacl.custom.MossyScreen;
@@ -16,6 +18,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?}
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
+//? if >=1.21.11 {
+import net.minecraft.client.input.*;
+//?}
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,9 +28,12 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 
 	@Getter
 	@Nullable
-	private ReturnToGameButton returnButton;
+	private AbstractWidget topButton;
 
 	private final List<Panel> panels = new ArrayList<>();
+	protected int lastMouseX;
+	protected int lastMouseY;
+
 	private final Map<AbstractWidget, Supplier<List<Component>>> tooltips = new LinkedHashMap<>();
 
 	protected EditorScreen(Component title) {
@@ -92,7 +100,7 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 		}
 		for (Map.Entry<AbstractWidget, Supplier<List<Component>>> entry : this.tooltips.entrySet()) {
 			AbstractWidget widget = entry.getKey();
-			if (widget.visible && widget.isMouseOver(mouseX, mouseY)) {
+			if (WidgetUtils.isVisible(widget) && widget.isMouseOver(mouseX, mouseY)) {
 				CursorTooltipPositioner.render(context, entry.getValue().get(), mouseX, mouseY);
 				return;
 			}
@@ -108,13 +116,49 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 	}
 
 	protected void addReturnToGameButton() {
-		this.returnButton = null;
+		this.topButton = null;
 		if (!EditorReturnSession.canLeave()) {
 			return;
 		}
 		int offset = 4;
 		int size = 8;
-		this.returnButton = this.addRenderableWidget(new ReturnToGameButton(this.width - offset - size, offset, size, () -> EditorReturnSession.leave(this)));
+		this.topButton = this.addRenderableWidget(new EditorIconButton(
+				this.width - offset - size,
+				offset,
+				size,
+				InventoryParticles.id("textures/gui/editor/return_to_game.png"),
+				InventoryParticles.id("textures/gui/editor/return_to_game_hovered.png"),
+				InventoryParticles.text("editor.return_to_game.title"),
+				InventoryParticles.text("editor.return_to_game.title").withStyle(ChatFormatting.WHITE)
+						.append("\n")
+						.append(InventoryParticles.text("editor.return_to_game.description").withStyle(ChatFormatting.GRAY)),
+				() -> EditorReturnSession.leave(this)
+		));
+	}
+
+	protected void addOpenFolderButton(PackEditSession session, Supplier<Path> target) {
+		int offset = 4;
+		int gap = 4;
+		int size = 8;
+		int x = this.topButton == null ? this.width - offset - size : this.topButton.getX() - gap - size;
+
+		Path path = target.get();
+		Path folder = Files.isDirectory(path) ? path : path.getParent();
+		Path packsFolder = ParticlesPacksManager.getPacksFolder();
+		String shown = folder != null && folder.startsWith(packsFolder) ? "resourcepacks/" + packsFolder.relativize(folder).toString().replace('\\', '/') : String.valueOf(folder);
+
+		this.topButton = this.addRenderableWidget(new EditorIconButton(
+				x,
+				offset,
+				size,
+				InventoryParticles.id("textures/gui/editor/open_folder.png"),
+				InventoryParticles.id("textures/gui/editor/open_folder_hovered.png"),
+				InventoryParticles.text("editor.open_folder.title"),
+				InventoryParticles.text("editor.open_folder.title").withStyle(ChatFormatting.WHITE)
+						.append("\n")
+						.append(Component.literal(shown).withStyle(ChatFormatting.GRAY)),
+				() -> session.openFolder(target.get())
+		));
 	}
 
 	@Override
@@ -125,16 +169,122 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 
 	protected abstract void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks);
 
-	//? if >=26.1 {
+	//? if >=26.4 {
 	@Override
+	public void extractRenderState(GuiGraphicsExtractor context) {
+		int mouseX = context.mouseX();
+		int mouseY = context.mouseY();
+		float deltaTicks = WidgetUtils.getDeltaTicks();
+	//?} elif >=26.1 {
+	/*@Override
 	public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	*///?} else {
 	/*@Override
 	public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
+		this.lastMouseX = mouseX;
+		this.lastMouseY = mouseY;
 		this.renderEditor(context, mouseX, mouseY, deltaTicks);
 		CursorTooltipPositioner.renderPending(context);
 	}
+
+
+
+	protected boolean onScrolled(double mouseX, double mouseY, double amount) {
+		return false;
+	}
+
+	protected boolean onDragged(double mouseX, double mouseY, double deltaX, double deltaY) {
+		return false;
+	}
+
+	protected void onReleased(double mouseX, double mouseY) {
+
+	}
+
+	protected boolean onCopy(int mouseX, int mouseY) {
+		return false;
+	}
+
+	protected boolean onPaste(int mouseX, int mouseY) {
+		return false;
+	}
+
+	//? if >=1.21.1 {
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (this.onScrolled(mouseX, mouseY, verticalAmount)) {
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+	}
+	//?} else {
+	/*@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
+		if (this.onScrolled(mouseX, mouseY, verticalAmount)) {
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, verticalAmount);
+	}
+	*///?}
+
+	//? if >=1.21.11 {
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+		if (this.onDragged(event.x(), event.y(), deltaX, deltaY)) {
+			return true;
+		}
+		return super.mouseDragged(event, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		this.onReleased(event.x(), event.y());
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (super.keyPressed(event)) {
+			return true;
+		}
+		if (event.isCopy()) {
+			return this.onCopy(this.lastMouseX, this.lastMouseY);
+		}
+		if (event.isPaste()) {
+			return this.onPaste(this.lastMouseX, this.lastMouseY);
+		}
+		return false;
+	}
+	//?} else {
+	/*@Override
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+		if (this.onDragged(mouseX, mouseY, deltaX, deltaY)) {
+			return true;
+		}
+		return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		this.onReleased(mouseX, mouseY);
+		return super.mouseReleased(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (super.keyPressed(keyCode, scanCode, modifiers)) {
+			return true;
+		}
+		if (Screen.isCopy(keyCode)) {
+			return this.onCopy(this.lastMouseX, this.lastMouseY);
+		}
+		if (Screen.isPaste(keyCode)) {
+			return this.onPaste(this.lastMouseX, this.lastMouseY);
+		}
+		return false;
+	}
+	*///?}
 
 	protected void renderPanels(GuiGraphicsExtractor context) {
 		for (Panel panel : this.panels) {
@@ -151,13 +301,19 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 		this.panels.add(new Panel(x - padding, y - padding, width + padding * 2, height + padding * 2));
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
 	@Override
+	public void extractBackground(GuiGraphicsExtractor context) {
+		super.extractBackground(context);
+		this.renderPanels(context);
+	}
+	//?} elif >=26.1 {
+	/*@Override
 	public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
 		this.renderPanels(context);
 	}
-	//?} elif >=1.21.1 {
+	*///?} elif >=1.21.1 {
 	/*@Override
 	public void renderBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
@@ -181,9 +337,11 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 	*///?}
 
 	protected void renderScreen(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		//? if >=26.1 {
-		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-		//?} elif >=1.21.1 {
+		//? if >=26.4 {
+		super.extractRenderState(context);
+		//?} elif >=26.1 {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} elif >=1.21.1 {
 		/*super.render(context, mouseX, mouseY, deltaTicks);
 		*///?} else {
 		/*this.renderBackground(context);

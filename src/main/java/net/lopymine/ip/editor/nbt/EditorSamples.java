@@ -10,15 +10,39 @@ public class EditorSamples {
 
 	private static final Map<ParticleHolder, Samples> SAMPLES = new WeakHashMap<>();
 	private static final Map<ParticleHolder, Object> PREFILLED = new WeakHashMap<>();
+	private static final Map<ParticleHolder, Set<ItemStack>> PREFILLED_STACKS = new WeakHashMap<>();
 
 	public static void prefill(ParticleHolder holder, Object key, Collection<ItemStack> stacks) {
 		if (key.equals(PREFILLED.get(holder))) {
 			return;
 		}
+		clearPrefilled(holder);
 		PREFILLED.put(holder, key);
-		if (getAll(holder).isEmpty()) {
-			setAll(holder, stacks);
+		if (stacks.isEmpty()) {
+			return;
 		}
+
+		List<ItemStack> all = new ArrayList<>(getAll(holder));
+		Set<ItemStack> prefilled = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (ItemStack stack : stacks) {
+			if (all.stream().noneMatch((existing) -> ItemStack.isSameItem(existing, stack))) {
+				all.add(stack);
+				prefilled.add(stack);
+			}
+		}
+		setAll(holder, all);
+		PREFILLED_STACKS.put(holder, prefilled);
+	}
+
+	public static void clearPrefilled(ParticleHolder holder) {
+		PREFILLED.remove(holder);
+		Set<ItemStack> prefilled = PREFILLED_STACKS.remove(holder);
+		if (prefilled == null || prefilled.isEmpty()) {
+			return;
+		}
+		List<ItemStack> all = new ArrayList<>(getAll(holder));
+		all.removeIf(prefilled::contains);
+		setAll(holder, all);
 	}
 
 	@Nullable

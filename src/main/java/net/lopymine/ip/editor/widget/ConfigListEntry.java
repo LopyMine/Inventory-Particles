@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.*;
 import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
-import net.lopymine.ip.editor.EditorConfigEntry;
+import net.lopymine.ip.editor.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -20,6 +20,11 @@ public abstract class ConfigListEntry<E extends ObjectSelectionList.Entry<E>> ex
 
 	protected abstract void requestDelete();
 
+	@Override
+	protected Object getClickKey() {
+		return this.entry;
+	}
+
 	protected boolean isDeletable() {
 		return this.entry.source() == EditorConfigEntry.Source.PACK && this.entry.file() != null;
 	}
@@ -34,12 +39,23 @@ public abstract class ConfigListEntry<E extends ObjectSelectionList.Entry<E>> ex
 		}
 	}
 
+	protected int getEntryWidth() {
+		int width = this.getContentRight() - this.getContentX();
+		return this.isDeletable() ? width - DeleteIcon.SIZE - this.getDeleteMargin() * 2 : width;
+	}
+
+	private int getDeleteMargin() {
+		int iconOffset = (this.getContentHeight() - EditorStyle.ICON_SIZE) / 2;
+		int centerOffset = (this.getContentHeight() - DeleteIcon.SIZE) / 2;
+		return Math.max(iconOffset, centerOffset);
+	}
+
 	private int getDeleteX() {
-		return this.getContentX() - 1;
+		return this.getContentRight() - this.getDeleteMargin() - DeleteIcon.SIZE;
 	}
 
 	private int getDeleteY() {
-		return this.getContentY() - 1;
+		return this.getContentY() + this.getDeleteMargin();
 	}
 
 	@Override

@@ -4,6 +4,7 @@ import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
+import java.util.function.Supplier;
 import lombok.*;
 import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
 import net.lopymine.ip.config.misc.CachedItem;
@@ -64,13 +65,15 @@ public class ParticleConfig {
 			(textures) -> textures.palette() == null ? Either.left(textures.list()) : Either.right(textures)
 	);
 
+	public static final Codec<HashSet<ParticleHolder>> HOLDERS_CODEC = ParticleHolder.CODEC.listOf().<HashSet<ParticleHolder>>xmap(LinkedHashSet::new, ArrayList::new);
+
 	public static final Codec<ParticleConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			option("life_time", 0, Codec.INT, ParticleConfig::getLifeTimeTicks),
 			option("animation_type", TextureAnimationType.RANDOM, TextureAnimationType.CODEC, ParticleConfig::getAnimationType),
 			option("animation_speed", 1.0D, Codec.DOUBLE, ParticleConfig::getAnimationSpeed),
 			option("size", DynamicSizesWithInterpolation.STANDARD, DYNAMIC_PARTICLE_SIZE_CODEC, ParticleConfig::getSize),
 			option("textures", new Textures(new ArrayList<>(), null), TEXTURES_CODEC, (config) -> new Textures(config.getTextures(), config.getPalette())),
-			option("holders", new HashSet<>(), ParticleHolder.CODEC, ParticleConfig::getHolders),
+			option("holders", (Supplier<HashSet<ParticleHolder>>) LinkedHashSet::new, HOLDERS_CODEC, ParticleConfig::getHolders),
 			option("physics", ParticlePhysics.getNewInstance(), ParticlePhysics.CODEC, ParticleConfig::getPhysics),
 			option("copy_visual_from", Identifier.CODEC, (config) -> Optional.ofNullable(config.getCopyVisualFrom()))
 	).apply(instance, (lifeTime, animationType, animationSpeed, size, textures, holders, physics, copyVisualFrom) -> new ParticleConfig(
@@ -115,7 +118,7 @@ public class ParticleConfig {
 				this.size,
 				new ArrayList<>(this.textures),
 				this.palette == null ? null : this.palette.copy(),
-				new HashSet<>(this.holders),
+				new LinkedHashSet<>(this.holders),
 				this.physics,
 				this.copyVisualFrom
 		);
