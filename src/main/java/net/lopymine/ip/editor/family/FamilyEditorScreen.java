@@ -85,6 +85,8 @@ public class FamilyEditorScreen extends EditorScreen {
 	private int templatesWidth;
 
 	private final PreviewHandle previewHandle = new PreviewHandle();
+	private final AreaTextureView areaView = new AreaTextureView();
+	private long areaGeneration = -1;
 	private double ticksPerSecond = 20.0D;
 
 	public FamilyEditorScreen(@Nullable Screen parent, EditedFamily edited) {
@@ -222,6 +224,11 @@ public class FamilyEditorScreen extends EditorScreen {
 	private int getSegmentContentTop() {
 		int labelHeight = 12;
 		return this.bottomY + EditorStyle.SCREEN_OFFSET + labelHeight;
+	}
+
+	@Override
+	protected boolean hasHintsToggle() {
+		return true;
 	}
 
 	private void rebuildPanel() {
@@ -438,6 +445,8 @@ public class FamilyEditorScreen extends EditorScreen {
 		if (state == State.READY) {
 			int top = this.getSegmentContentTop();
 			this.renderArea(context, this.previewX + padding, top, this.areaWidth - padding * 2, this.bottomY + this.bottomHeight - padding - top);
+		} else {
+			this.areaView.hide();
 		}
 	}
 
@@ -504,31 +513,15 @@ public class FamilyEditorScreen extends EditorScreen {
 		}
 
 		Identifier texture = this.preview.getItemTexture();
-		int imageSize = this.preview.getImageSize();
-		int available = Math.min(width, y + height - top);
-		if (texture == null || imageSize <= 0 || available <= 0) {
+		if (texture == null) {
+			this.areaView.hide();
 			return;
 		}
-		int size = available >= imageSize ? available / imageSize * imageSize : available;
-		int left = x + (width - size) / 2;
-		int upper = top + (y + height - top - size) / 2;
-		DrawUtils.drawTexture(context, texture, left, upper, 0, 0, size, size, size, size);
-
-		if (mask == null) {
-			return;
+		if (this.areaGeneration != this.preview.getGeneration()) {
+			this.areaGeneration = this.preview.getGeneration();
+			this.areaView.reset();
 		}
-		for (int i = 0; i < mask.length; i++) {
-			if (!mask[i]) {
-				continue;
-			}
-			int pixelX = i % imageSize;
-			int pixelY = i / imageSize;
-			int pixelLeft = left + pixelX * size / imageSize;
-			int pixelRight = left + (pixelX + 1) * size / imageSize;
-			int pixelUpper = upper + pixelY * size / imageSize;
-			int pixelLower = upper + (pixelY + 1) * size / imageSize;
-			EditorStyle.fillInverted(context, pixelLeft, pixelUpper, Math.max(pixelLeft + 1, pixelRight), Math.max(pixelUpper + 1, pixelLower));
-		}
+		this.areaView.render(context, this.font, texture, this.preview.getImageSize(), this.preview.getPixelScale(), mask, x, top, width, y + height - top);
 	}
 
 	//? if >=1.21.11 {
@@ -555,17 +548,18 @@ public class FamilyEditorScreen extends EditorScreen {
 
 	@Override
 	protected boolean onScrolled(double mouseX, double mouseY, double amount) {
-		return this.isPreviewActive() && this.previewHandle.mouseScrolled(mouseX, mouseY, amount);
+		return this.isPreviewActive() && (this.previewHandle.mouseScrolled(mouseX, mouseY, amount) || this.areaView.mouseScrolled(mouseX, mouseY, amount));
 	}
 
 	@Override
 	protected boolean onDragged(double mouseX, double mouseY, double deltaX, double deltaY) {
-		return this.previewHandle.mouseDragged(mouseX, mouseY, deltaX, deltaY);
+		return this.previewHandle.mouseDragged(mouseX, mouseY, deltaX, deltaY) || this.areaView.mouseDragged(deltaX, deltaY);
 	}
 
 	@Override
 	protected void onReleased(double mouseX, double mouseY) {
 		this.previewHandle.mouseReleased();
+		this.areaView.mouseReleased();
 	}
 
 	@Override
@@ -582,7 +576,10 @@ public class FamilyEditorScreen extends EditorScreen {
 		if (!this.isPreviewActive()) {
 			return false;
 		}
-		return this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> this.renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), this.getPreviewStack(), single));
+		if (this.previewHandle.mouseClicked(mouseX, mouseY, button, (single) -> this.renderer.spawn(this.previewHandle.getX(), this.previewHandle.getY(), this.getPreviewStack(), single))) {
+			return true;
+		}
+		return this.areaView.mouseClicked(mouseX, mouseY, button);
 	}
 
 	@Override

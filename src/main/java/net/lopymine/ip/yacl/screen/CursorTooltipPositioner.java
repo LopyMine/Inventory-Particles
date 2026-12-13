@@ -49,6 +49,12 @@ public class CursorTooltipPositioner implements ClientTooltipPositioner {
 		*///?}
 	}
 
+	public static void clearPending() {
+		//? if <1.21.11 {
+		/*pendingLines = List.of();
+		*///?}
+	}
+
 	private static List<FormattedCharSequence> split(List<Component> lines) {
 		Font font = Minecraft.getInstance().font;
 

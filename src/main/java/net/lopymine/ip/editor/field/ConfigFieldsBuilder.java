@@ -200,7 +200,7 @@ public class ConfigFieldsBuilder {
 
 			@Override
 			public void set(@Nullable Object value) {
-				particle.setCopyVisualFrom(value instanceof Identifier id && !id.getPath().isEmpty() ? id : null);
+				particle.setCopyVisualFrom(value instanceof Identifier id && !id.getPath().isEmpty() ? ParticleConfig.withModNamespace(id) : null);
 				ConfigFieldsBuilder.this.applyParent(particle);
 			}
 		};

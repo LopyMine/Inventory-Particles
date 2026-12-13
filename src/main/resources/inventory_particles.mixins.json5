@@ -33,6 +33,10 @@
 		"AbstractContainerScreenAccessor",
 		//?}
 
+		//? if >=1.21.11 {
+		"DeferredTooltipAccessor",
+		//?}
+
 		"yacl.GuiUtilsMixin",
 		"CreativeSlotWrapperAccessor",
 		"AtlasLoaderMixin",

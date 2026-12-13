@@ -611,6 +611,7 @@
 	"${mod_id}.announcement.cache_regeneration": "[!] Particles generation for modded items was improved in this update.\n\n[!] We recommend regenerating the particles cache for modded items, so the improvements apply to them too.",
 	"${mod_id}.announcement.cache_regeneration.option": "Regenerate on next world join",
 	"${mod_id}.announcement.particles_editor": "[+] The mod now has an §ein-game particles editor§r! Create and edit particle resource packs right in the game.\n\n[*] To try it, join a world and open the mod settings: §eGeneral → Open Particles Editor§r.",
+	"${mod_id}.announcement.particles_editor_update": "[+] The §eparticles editor§r got a big update!\n\n[+] Auto particles for modded items can now be created and edited right in the editor\n[+] NBT conditions builder and tag selection\n[+] Packs are edited right in the resourcepacks folder, with backups\n[+] Drag & drop, copy & paste, color picker and preview zoom\n\n[*] Give it a try: join a world and open the mod settings: §eGeneral → Open Particles Editor§r. Feedback is very welcome!",
 
 	"${mod_id}.modmenu.formatter.enabled_or_disabled.true": "Enabled",
 	"${mod_id}.modmenu.formatter.enabled_or_disabled.false": "Disabled",

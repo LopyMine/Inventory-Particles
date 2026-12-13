@@ -1,1 +1,14 @@
-- Better texture selection
+- Ported to 26.4 & added particles for new items (ice, snow bricks, calcite and more)
+- Family particles are now called "Auto Particles" and can be created and edited right in the editor, with coverage, preview and "Check Item" screens
+- Auto particles can now copy visuals from any regular particle config
+- Added `#auto` spawn area, which is built from the item shape
+- Configs can now be applied to any item by NBT conditions only, without item or tag
+- Added NBT Conditions Builder and Tag Selection screens to the editor
+- Resource packs are now edited right in the resourcepacks folder (with backups!) and applied with the "Apply in game" button
+- Holders, textures and other lists can now be reordered by dragging (holders are not sorted automatically anymore)
+- Added copy & paste of field groups with Ctrl+C / Ctrl+V
+- Added color picker for color fields
+- Added preview zoom with the mouse wheel
+- Added double click to open entries and "Open folder" buttons
+- "Hints" button now hides absolutely all hints on the screen
+- And a looot of other improvements and fixes for the editor

@@ -52,7 +52,7 @@ public class FamilyParticle {
 
 		Identifier copyVisualFrom = null;
 		if (object.has(COPY_VISUAL_FROM_KEY)) {
-			DataResult<Identifier> parent = Identifier.CODEC.parse(JsonOps.INSTANCE, object.get(COPY_VISUAL_FROM_KEY));
+			DataResult<Identifier> parent = ParticleConfig.PARTICLE_ID_CODEC.parse(JsonOps.INSTANCE, object.get(COPY_VISUAL_FROM_KEY));
 			if (parent.result().isEmpty()) {
 				return DataResult.error(() -> "Failed to read \"copy_visual_from\" of family particle: " + object.get(COPY_VISUAL_FROM_KEY));
 			}

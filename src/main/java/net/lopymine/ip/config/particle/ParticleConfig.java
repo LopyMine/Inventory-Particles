@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
 import java.util.function.Supplier;
 import lombok.*;
+import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
 import net.lopymine.ip.config.misc.CachedItem;
 import net.lopymine.ip.element.mod.InventoryParticle;
@@ -20,6 +21,8 @@ import static net.lopymine.mossylib.utils.CodecUtils.option;
 @Setter
 @AllArgsConstructor
 public class ParticleConfig {
+
+	public static final Codec<Identifier> PARTICLE_ID_CODEC = Identifier.CODEC.xmap(ParticleConfig::withModNamespace, (id) -> id);
 
 	public static final Codec<DynamicSizesWithInterpolation> DYNAMIC_PARTICLE_SIZE_CODEC = Codec.either(StaticSize.CODEC, DynamicSizesWithInterpolation.CODEC)
 			.xmap((either) -> {
@@ -75,7 +78,7 @@ public class ParticleConfig {
 			option("textures", new Textures(new ArrayList<>(), null), TEXTURES_CODEC, (config) -> new Textures(config.getTextures(), config.getPalette())),
 			option("holders", (Supplier<HashSet<ParticleHolder>>) LinkedHashSet::new, HOLDERS_CODEC, ParticleConfig::getHolders),
 			option("physics", ParticlePhysics.getNewInstance(), ParticlePhysics.CODEC, ParticleConfig::getPhysics),
-			option("copy_visual_from", Identifier.CODEC, (config) -> Optional.ofNullable(config.getCopyVisualFrom()))
+			option("copy_visual_from", PARTICLE_ID_CODEC, (config) -> Optional.ofNullable(config.getCopyVisualFrom()))
 	).apply(instance, (lifeTime, animationType, animationSpeed, size, textures, holders, physics, copyVisualFrom) -> new ParticleConfig(
 			lifeTime,
 			animationType,
@@ -122,6 +125,10 @@ public class ParticleConfig {
 				this.physics,
 				this.copyVisualFrom
 		);
+	}
+
+	public static Identifier withModNamespace(Identifier id) {
+		return id.getNamespace().equals("minecraft") ? InventoryParticles.id(id.getPath()) : id;
 	}
 
 	public void copyVisualFrom(ParticleConfig parent, Collection<String> fields) {

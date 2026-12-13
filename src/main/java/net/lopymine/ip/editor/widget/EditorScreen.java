@@ -7,6 +7,9 @@ import lombok.Getter;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.editor.*;
 import net.lopymine.ip.editor.EditorReturnSession;
+//? if >=1.21.11 {
+import net.lopymine.ip.mixin.DeferredTooltipAccessor;
+//?}
 import net.lopymine.ip.utils.WidgetUtils;
 import net.lopymine.ip.yacl.screen.CursorTooltipPositioner;
 import net.lopymine.mossylib.gui.BackgroundRenderer;
@@ -15,6 +18,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //? if <1.21.11 {
 /*import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.util.FormattedCharSequence;
 *///?}
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
@@ -185,8 +190,46 @@ public abstract class EditorScreen extends Screen implements MossyScreen {
 		this.lastMouseX = mouseX;
 		this.lastMouseY = mouseY;
 		this.renderEditor(context, mouseX, mouseY, deltaTicks);
+		if (this.areHintsHidden()) {
+			CursorTooltipPositioner.clearPending();
+			//? if >=1.21.11 {
+			((DeferredTooltipAccessor) context).inventoryParticles$setDeferredTooltip(null);
+			//?}
+			return;
+		}
 		CursorTooltipPositioner.renderPending(context);
 	}
+
+	protected boolean hasHintsToggle() {
+		return false;
+	}
+
+	protected boolean areHintsHidden() {
+		return this.hasHintsToggle() && !EditorTooltips.isEnabled();
+	}
+
+	//? if <1.21.11 {
+	/*@Override
+	public void setTooltipForNextRenderPass(List<FormattedCharSequence> tooltip) {
+		if (!this.areHintsHidden()) {
+			super.setTooltipForNextRenderPass(tooltip);
+		}
+	}
+
+	@Override
+	public void setTooltipForNextRenderPass(List<FormattedCharSequence> tooltip, ClientTooltipPositioner positioner, boolean focused) {
+		if (!this.areHintsHidden()) {
+			super.setTooltipForNextRenderPass(tooltip, positioner, focused);
+		}
+	}
+
+	@Override
+	public void setTooltipForNextRenderPass(Tooltip tooltip, ClientTooltipPositioner positioner, boolean focused) {
+		if (!this.areHintsHidden()) {
+			super.setTooltipForNextRenderPass(tooltip, positioner, focused);
+		}
+	}
+	*///?}
 
 
 

@@ -183,6 +183,11 @@ public class ConfigEditorScreen extends EditorScreen {
 		this.focusHolder();
 	}
 
+	@Override
+	protected boolean hasHintsToggle() {
+		return true;
+	}
+
 	private void toggleTooltips() {
 		EditorTooltips.toggle();
 		this.tooltipsButton.setMessage(EditorTooltips.getToggleText());

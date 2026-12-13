@@ -68,7 +68,9 @@ public class ParticlesPacksManager {
 			}
 
 			Identifier id = InventoryParticles.id("pack_icon/%s".formatted(Integer.toHexString(info.packId().hashCode())));
-			DynamicTextures.register(id, NativeImage.read(bytes));
+			try (InputStream stream = new ByteArrayInputStream(bytes)) {
+				DynamicTextures.register(id, NativeImage.read(stream));
+			}
 			return id;
 		} catch (Exception e) {
 			InventoryParticlesClient.LOGGER.warn("Failed to read icon of resource pack \"{}\":", info.fileName(), e);

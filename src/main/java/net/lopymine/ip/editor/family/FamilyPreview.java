@@ -11,6 +11,7 @@ import net.lopymine.ip.editor.*;
 import net.lopymine.ip.element.mod.spawner.*;
 import net.lopymine.ip.element.predicate.nbt.NbtNodeMatch;
 import net.lopymine.ip.element.texture.ITexture;
+import net.lopymine.ip.extension.NativeImageExtension;
 import net.lopymine.ip.family.*;
 import net.lopymine.ip.family.generation.*;
 import net.lopymine.ip.utils.*;
@@ -39,6 +40,7 @@ public class FamilyPreview {
 	@Nullable
 	private RenderedItemImage paletteSource;
 	private int imageSize;
+	private int pixelScale = 1;
 	private boolean recolorDisabled;
 	private boolean usesAutoArea;
 	@Nullable
@@ -128,6 +130,7 @@ public class FamilyPreview {
 		this.paletteSource = rendered;
 
 		this.imageSize = image.getWidth();
+		this.pixelScale = detectPixelScale(image);
 		PaletteTextures palette = config.getPalette();
 		List<ITexture> generated = new ArrayList<>();
 		List<Integer> colors = new ArrayList<>();
@@ -219,12 +222,34 @@ public class FamilyPreview {
 		this.itemTexture = null;
 		this.paletteSource = null;
 		this.mask = null;
+		this.pixelScale = 1;
 		this.particleConfig = null;
 		this.holder = null;
 		this.problemKey = null;
 		this.recolorDisabled = false;
 		this.usesAutoArea = false;
 		this.state = state;
+	}
+
+	private static int detectPixelScale(NativeImage image) {
+		int size = image.getWidth();
+		for (int scale = Math.max(1, size / 16); scale > 1; scale--) {
+			if (size % scale == 0 && isUniform(image, size, scale)) {
+				return scale;
+			}
+		}
+		return 1;
+	}
+
+	private static boolean isUniform(NativeImage image, int size, int scale) {
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				if (NativeImageExtension.getPixelArgb(image, x, y) != NativeImageExtension.getPixelArgb(image, x - x % scale, y - y % scale)) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	public int getPaletteTint() {

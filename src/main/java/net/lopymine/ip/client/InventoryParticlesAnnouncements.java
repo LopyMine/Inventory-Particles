@@ -26,8 +26,11 @@ public class InventoryParticlesAnnouncements {
 
 		MossyAnnouncements.register(Announcement.builder(InventoryParticles.MOD_ID, "4.0.0/particles_editor")
 				.message(InventoryParticles.text("announcement.particles_editor"))
-				.condition(FamilyParticlesCacheManager::hasModdedItemsCache)
 				.unlockDelay(5)
+				.build());
+
+		MossyAnnouncements.register(Announcement.builder(InventoryParticles.MOD_ID, "5.0.0/particles_editor")
+				.message(InventoryParticles.text("announcement.particles_editor_update"))
 				.build());
 	}
 }
