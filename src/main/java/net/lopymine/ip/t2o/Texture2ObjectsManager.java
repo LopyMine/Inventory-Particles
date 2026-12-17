@@ -26,6 +26,10 @@ public class Texture2ObjectsManager {
 		return override == null ? Minecraft.getInstance().getResourceManager() : override;
 	}
 
+	public static boolean hasTexture(Identifier id) {
+		return getResourceManager().getResource(id).isPresent();
+	}
+
 	public static <T> List<T> readFromTexture(NativeImage image, Identifier id, String objectName, Texture2ObjectPixelFilter filter, Texture2Object<T> texture2Object) {
 		try {
 			List<T> list = new ArrayList<>();
@@ -62,13 +66,11 @@ public class Texture2ObjectsManager {
 				}
 				return List.of();
 			}
-			Resource resource = optional.get();
-			InputStream inputStream = resource.open();
-			NativeImage image = NativeImage.read(inputStream);
-
-			return readFromTexture(image, id, objectName, filter, texture2Object);
+			try (InputStream inputStream = optional.get().open(); NativeImage image = NativeImage.read(inputStream)) {
+				return readFromTexture(image, id, objectName, filter, texture2Object);
+			}
 		} catch (Exception e) {
-			InventoryParticlesClient.LOGGER.error("Failed to load create {} from texture \"{}\"! Reason:", id, e);
+			InventoryParticlesClient.LOGGER.error("Failed to load texture \"{}\" to create {}! Reason:", id, objectName, e);
 		}
 		return List.of();
 	}

@@ -12,7 +12,7 @@ import java.util.Map.Entry;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.mossylib.loader.MossyLoader;
-import net.minecraft.commands.*;
+import net.lopymine.mossylib.utils.command.ClientCommandSuggestions;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Holder.Reference;
@@ -25,10 +25,6 @@ import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.*;
 import static net.lopymine.mossylib.utils.CommandUtils.argument;
 import static net.lopymine.mossylib.utils.CommandUtils.literal;
-
-//? if >=26.4 {
-import net.minecraft.commands.suggestions.SuggestionContext;
-//?}
 
 //? if >=1.21.11 {
 
@@ -47,13 +43,11 @@ public class TagsCommand {
 		return literal("tags")
 				.then(literal("items-for-tag")
 						.then(argument("tag", IdentifierArgument.id())
-								.suggests((context, builder) ->
-										SuggestionContext.suggest(getAvailableTags(), builder))
+								.suggests(ClientCommandSuggestions.of(TagsCommand::getAvailableTags))
 								.executes(TagsCommand::items)))
 				.then(literal("tags-in-item")
 						.then(argument("item", IdentifierArgument.id())
-								.suggests((context, builder) ->
-										SuggestionContext.suggest(getAvailableItems(), builder))
+								.suggests(ClientCommandSuggestions.of(TagsCommand::getAvailableItems))
 								.executes(TagsCommand::tags)))
 				.then(literal("list").executes(TagsCommand::list));
 	}

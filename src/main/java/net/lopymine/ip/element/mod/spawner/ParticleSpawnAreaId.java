@@ -5,6 +5,7 @@ import com.mojang.serialization.*;
 import java.util.Optional;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.t2o.Texture2ObjectsManager;
 import net.lopymine.mossylib.utils.CodecUtils;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.*;
@@ -104,14 +105,8 @@ public class ParticleSpawnAreaId {
 			return autoArea == null ? ParticleSpawnArea.EMPTY : autoArea;
 		}
 
-		ParticleSpawnArea area = ParticleSpawnArea.readFromTexture(this.id);
-		if ((area == null || area.isEmpty()) && this.legacyId != null) {
-			ParticleSpawnArea legacyArea = ParticleSpawnArea.readFromTexture(this.legacyId);
-			if (legacyArea != null && !legacyArea.isEmpty()) {
-				area = legacyArea;
-			}
-		}
-		return area;
+		boolean legacy = this.legacyId != null && !Texture2ObjectsManager.hasTexture(this.id) && Texture2ObjectsManager.hasTexture(this.legacyId);
+		return ParticleSpawnArea.readFromTexture(legacy ? this.legacyId : this.id);
 	}
 
 	public boolean containsAuto() {

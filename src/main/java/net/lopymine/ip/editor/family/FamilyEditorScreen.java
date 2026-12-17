@@ -410,6 +410,7 @@ public class FamilyEditorScreen extends EditorScreen {
 	protected void renderEditor(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 		this.updateCoverage();
 		if (this.tab == Tab.PREVIEW) {
+			this.updatePreviewRequest();
 			this.updateTemplates();
 		}
 		this.renderScreen(context, mouseX, mouseY, deltaTicks);
@@ -425,15 +426,18 @@ public class FamilyEditorScreen extends EditorScreen {
 		this.renderWidgetTooltips(context, mouseX, mouseY);
 	}
 
-	private void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY) {
-		if (this.previewDirty) {
-			this.previewDirty = false;
-			this.preview.request(this.previewItem, this.getParticle());
-			if (this.particleButton != null) {
-				this.particleButton.setMessage(this.getParticleText());
-			}
+	private void updatePreviewRequest() {
+		if (!this.previewDirty) {
+			return;
 		}
+		this.previewDirty = false;
+		this.preview.request(this.previewItem, this.getParticle());
+		if (this.particleButton != null) {
+			this.particleButton.setMessage(this.getParticleText());
+		}
+	}
 
+	private void renderPreview(GuiGraphicsExtractor context, int mouseX, int mouseY) {
 		int padding = EditorStyle.SCREEN_OFFSET;
 		State state = this.preview.getState();
 
