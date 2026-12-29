@@ -45,6 +45,9 @@
 	"${mod_id}.modmenu.option.gui_action_quick_move_spawn_enabled.name": "[Quick Move] Spawn Enabled",
 	"${mod_id}.modmenu.option.gui_action_quick_move_spawn_enabled.description": "If enabled, particles will be spawned when quick moving items (with Shift + LMB); if disabled, won't.",
 
+	"${mod_id}.modmenu.option.gui_action_moving_items_spawn_enabled.name": "[Moving Items] Spawn Enabled",
+	"${mod_id}.modmenu.option.gui_action_moving_items_spawn_enabled.description": "If enabled, items flying between slots will leave a particle trail; if disabled, won't. Works only with the Smooth Swapping mod.",
+
 	"${mod_id}.modmenu.option.count_coefficient.name": "Count Coefficient",
 	"${mod_id}.modmenu.option.count_coefficient.description": "Multiplier for the count of particles that can be spawned in this context.",
 

@@ -139,7 +139,12 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 
 				CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).thenRun(() -> {
 					Map<Item, List<IParticleSpawner>> combinedMap2 = new IdentityHashMap<>(combinedMap);
-					combinedMap2.putAll(reloadData.getFamilySpawners());
+					combinedMap2.putAll(reloadData.getSpawners());
+					reloadData.getFamilySpawners().forEach((item, familySpawners) -> combinedMap2.merge(item, familySpawners, (own, family) -> {
+						List<IParticleSpawner> merged = new ArrayList<>(own);
+						merged.addAll(family);
+						return merged;
+					}));
 					if (debug) {
 						combinedMap2.putAll(vanillaReloadData.getFamilySpawners());
 					}
@@ -445,9 +450,9 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 
 	private static IParticleSpawnArea getAutoArea(Identifier itemId, Item item, int index, @Nullable RenderedItemImage image, @Nullable List<Integer> colors, List<ITexture> textures, FamilyLinkCache cache) {
 		Identifier key = getAutoAreaKey(itemId, index);
-		List<ParticleSpawnPos> cached = FamilyParticlesSpawnAreasCacheManager.load(key);
+		SpawnAreaMask cached = FamilyParticlesSpawnAreasCacheManager.load(key);
 		if (cached != null) {
-			return new ParticleSpawnArea(cached.toArray(IParticleSpawnPos[]::new));
+			return new ParticleSpawnArea(cached);
 		}
 
 		boolean fluid = image instanceof RenderedFluidImage;
@@ -463,9 +468,9 @@ public class ParticlesConfigsManager extends AbstractConfigsManager<ParticleConf
 		if (fluid) {
 			areaColors = areaColors.stream().map(image::getColor).toList();
 		}
-		List<ParticleSpawnPos> pixels = FamilySpawnAreas.read(source.getImage(), key, areaColors);
-		FamilyParticlesSpawnAreasCacheManager.add(key, pixels);
-		return new ParticleSpawnArea(pixels.toArray(IParticleSpawnPos[]::new));
+		SpawnAreaMask mask = FamilySpawnAreas.read(source.getImage(), key, areaColors);
+		FamilyParticlesSpawnAreasCacheManager.add(key, mask);
+		return new ParticleSpawnArea(mask);
 	}
 
 	private record GeneratedParticleTextures(ArrayList<ITexture> textures, List<Integer> colors, @Nullable RenderedItemImage image) {

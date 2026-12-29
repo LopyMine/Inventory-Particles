@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import java.util.*;
 import lombok.experimental.ExtensionMethod;
 import net.lopymine.ip.atlas.InventoryParticlesAtlasManager;
-import net.lopymine.ip.element.mod.spawner.ParticleSpawnPos;
+import net.lopymine.ip.element.mod.spawner.SpawnAreaMask;
 import net.lopymine.ip.element.texture.*;
 import net.lopymine.ip.extension.NativeImageExtension;
 import net.lopymine.ip.mixin.SpriteContentsAccessor;
@@ -17,9 +17,10 @@ import org.jetbrains.annotations.Nullable;
 @ExtensionMethod(NativeImageExtension.class)
 public class FamilySpawnAreas {
 
-	public static List<ParticleSpawnPos> read(NativeImage image, Identifier id, List<Integer> colors) {
+	public static SpawnAreaMask read(NativeImage image, Identifier id, List<Integer> colors) {
 		int maxDistance = 70;
-		return Texture2ObjectsManager.readFromTexture(
+		SpawnAreaMask.Builder builder = new SpawnAreaMask.Builder();
+		Texture2ObjectsManager.readFromTexture(
 				image,
 				id,
 				"family config spawn area",
@@ -37,8 +38,12 @@ public class FamilySpawnAreas {
 					}
 					return false;
 				},
-				(x, y, width, height, color) -> new ParticleSpawnPos(x, y, width, height)
+				(x, y, width, height, color) -> {
+					builder.add(x, y, width, height);
+					return null;
+				}
 		);
+		return builder.build();
 	}
 
 	public static List<Integer> getAverageColors(List<ITexture> textures) {

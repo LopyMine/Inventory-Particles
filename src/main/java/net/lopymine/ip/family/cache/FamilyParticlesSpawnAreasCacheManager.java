@@ -8,13 +8,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.lopymine.ip.client.InventoryParticlesClient;
-import net.lopymine.ip.element.mod.spawner.ParticleSpawnPos;
+import net.lopymine.ip.element.mod.spawner.SpawnAreaMask;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -22,9 +19,10 @@ import org.jetbrains.annotations.Nullable;
 public class FamilyParticlesSpawnAreasCacheManager {
 
 	private static final int MAGIC = 0x49505058; // "IPPX"
-	private static final int VERSION = 3;
+	private static final int VERSION = 4;
+	private static final int PIXELS_VERSION = 3;
 
-	private static final Map<String, Map<String, List<ParticleSpawnPos>>> NAMESPACE_PIXELS = new ConcurrentHashMap<>();
+	private static final Map<String, Map<String, SpawnAreaMask>> NAMESPACE_AREAS = new ConcurrentHashMap<>();
 	private static final Map<String, Object> NAMESPACE_WRITE_LOCKS = new ConcurrentHashMap<>();
 
 	private static Object lock(String namespace) {
@@ -32,12 +30,12 @@ public class FamilyParticlesSpawnAreasCacheManager {
 	}
 
 	public static void clear() {
-		NAMESPACE_PIXELS.clear();
+		NAMESPACE_AREAS.clear();
 	}
 
 	@Nullable
-	public static List<ParticleSpawnPos> load(Identifier itemId) {
-		Map<String, List<ParticleSpawnPos>> map = getOrLoadNamespacePixels(itemId.getNamespace());
+	public static SpawnAreaMask load(Identifier itemId) {
+		Map<String, SpawnAreaMask> map = getOrLoadNamespaceAreas(itemId.getNamespace());
 		if (map == null) {
 			return null;
 		}
@@ -45,20 +43,20 @@ public class FamilyParticlesSpawnAreasCacheManager {
 	}
 
 	@Nullable
-	private static Map<String, List<ParticleSpawnPos>> getOrLoadNamespacePixels(String namespace) {
-		Map<String, List<ParticleSpawnPos>> pixels = NAMESPACE_PIXELS.get(namespace);
-		if (pixels == null) {
+	private static Map<String, SpawnAreaMask> getOrLoadNamespaceAreas(String namespace) {
+		Map<String, SpawnAreaMask> areas = NAMESPACE_AREAS.get(namespace);
+		if (areas == null) {
 			synchronized (lock(namespace)) {
-				pixels = NAMESPACE_PIXELS.get(namespace);
+				areas = NAMESPACE_AREAS.get(namespace);
 
-				if (pixels == null) {
+				if (areas == null) {
 					Path file = FamilyParticlesCacheManager.FOLDER.resolve(namespace).resolve("spawn_areas.cached");
 
 					try {
-						pixels = readNamespacePixels(file);
+						areas = readNamespaceAreas(file);
 					} catch (IOException exception) {
 						InventoryParticlesClient.LOGGER.error(
-								"Failed to load cached pixels for namespace {}, reason:",
+								"Failed to load cached spawn areas for namespace {}, reason:",
 								namespace,
 								exception
 						);
@@ -66,86 +64,101 @@ public class FamilyParticlesSpawnAreasCacheManager {
 						return null;
 					}
 
-					NAMESPACE_PIXELS.put(namespace, pixels);
+					NAMESPACE_AREAS.put(namespace, areas);
 				}
 			}
 		}
-		return pixels;
+		return areas;
 	}
 
-	private static Map<String, List<ParticleSpawnPos>> readNamespacePixels(Path file) throws IOException {
-		Map<String, List<ParticleSpawnPos>> namespacePixels = new HashMap<>();
-
+	private static Map<String, SpawnAreaMask> readNamespaceAreas(Path file) throws IOException {
 		if (!Files.isRegularFile(file)) {
-			return namespacePixels;
+			return new HashMap<>();
 		}
 
 		try (DataInputStream inputStream = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
-			int magic = inputStream.readInt();
-			if (magic != MAGIC) {
-				return namespacePixels;
+			if (inputStream.readInt() != MAGIC) {
+				return new HashMap<>();
 			}
-
-			int version = inputStream.readInt();
-			if (version != VERSION) {
-				return namespacePixels;
-			}
-
-			int entriesCount = inputStream.readInt();
-			if (entriesCount < 0) {
-				return namespacePixels;
-			}
-
-			for (int entryIndex = 0; entryIndex < entriesCount; entryIndex++) {
-				String itemPath = inputStream.readUTF();
-
-				int pixelsCount = inputStream.readInt();
-				if (pixelsCount < 0) {
-					return namespacePixels;
-				}
-
-				int width = inputStream.readInt();
-				int height = inputStream.readInt();
-
-				List<ParticleSpawnPos> pixels = new ArrayList<>(pixelsCount);
-
-				for (int pixelIndex = 0; pixelIndex < pixelsCount; pixelIndex++) {
-					int x = inputStream.readInt();
-					int y = inputStream.readInt();
-
-					pixels.add(new ParticleSpawnPos(x, y, width, height));
-				}
-
-				namespacePixels.put(itemPath, pixels);
-			}
+			return switch (inputStream.readInt()) {
+				case VERSION -> readAreas(inputStream);
+				case PIXELS_VERSION -> readPixels(inputStream);
+				default -> new HashMap<>();
+			};
 		}
-
-		return namespacePixels;
 	}
 
-	public static void add(Identifier itemId, List<ParticleSpawnPos> pixels) {
+	private static List<SpawnAreaMask> readMasks(DataInputStream inputStream) throws IOException {
+		int masksCount = inputStream.readInt();
+		List<SpawnAreaMask> masks = new ArrayList<>();
+		for (int i = 0; i < masksCount; i++) {
+			masks.add(SpawnAreaMask.read(inputStream));
+		}
+		return masks;
+	}
+
+	private static SpawnAreaMask getMask(List<SpawnAreaMask> masks, int index) throws IOException {
+		if (index < 0 || index >= masks.size()) {
+			throw new IOException("Invalid spawn area mask index: %s, masks: %s".formatted(index, masks.size()));
+		}
+		return masks.get(index);
+	}
+
+	private static Map<String, SpawnAreaMask> readAreas(DataInputStream inputStream) throws IOException {
+		List<SpawnAreaMask> masks = readMasks(inputStream);
+
+		Map<String, SpawnAreaMask> areas = new HashMap<>();
+		int entriesCount = inputStream.readInt();
+		for (int i = 0; i < entriesCount; i++) {
+			String itemPath = inputStream.readUTF();
+			areas.put(itemPath, getMask(masks, inputStream.readInt()));
+		}
+		return areas;
+	}
+
+	private static Map<String, SpawnAreaMask> readPixels(DataInputStream inputStream) throws IOException {
+		Map<String, SpawnAreaMask> areas = new HashMap<>();
+		int entriesCount = inputStream.readInt();
+		for (int entryIndex = 0; entryIndex < entriesCount; entryIndex++) {
+			String itemPath = inputStream.readUTF();
+			int pixelsCount = inputStream.readInt();
+			int width = inputStream.readInt();
+			int height = inputStream.readInt();
+
+			SpawnAreaMask.Builder builder = new SpawnAreaMask.Builder();
+			for (int pixelIndex = 0; pixelIndex < pixelsCount; pixelIndex++) {
+				int x = inputStream.readInt();
+				int y = inputStream.readInt();
+				builder.add(x, y, width, height);
+			}
+			areas.put(itemPath, builder.build());
+		}
+		return areas;
+	}
+
+	public static void add(Identifier itemId, SpawnAreaMask area) {
 		String namespace = itemId.getNamespace();
 
 		synchronized (lock(namespace)) {
-			Map<String, List<ParticleSpawnPos>> map = NAMESPACE_PIXELS.computeIfAbsent(
+			Map<String, SpawnAreaMask> map = NAMESPACE_AREAS.computeIfAbsent(
 					namespace,
 					ignoredNamespace -> new HashMap<>()
 			);
 
-			map.put(itemId.getPath(), pixels);
+			map.put(itemId.getPath(), area);
 		}
 	}
 
 	public static void save(String namespace) {
-		Map<String, List<ParticleSpawnPos>> map = NAMESPACE_PIXELS.get(namespace);
+		Map<String, SpawnAreaMask> map = NAMESPACE_AREAS.get(namespace);
 		if (map == null || map.isEmpty()) {
 			return;
 		}
 
-		Map<String, List<ParticleSpawnPos>> snapshot;
+		Map<String, SpawnAreaMask> snapshot;
 
 		synchronized (lock(namespace)) {
-			map = NAMESPACE_PIXELS.get(namespace);
+			map = NAMESPACE_AREAS.get(namespace);
 			if (map == null || map.isEmpty()) {
 				return;
 			}
@@ -164,12 +177,7 @@ public class FamilyParticlesSpawnAreasCacheManager {
 					try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(temporaryFile)))) {
 						out.writeInt(MAGIC);
 						out.writeInt(VERSION);
-						out.writeInt(snapshot.size());
-
-						for (Map.Entry<String, List<ParticleSpawnPos>> entry : snapshot.entrySet()) {
-							out.writeUTF(entry.getKey());
-							writePixels(out, entry.getValue());
-						}
+						writeAreas(out, snapshot);
 					}
 
 					Files.move(
@@ -180,7 +188,7 @@ public class FamilyParticlesSpawnAreasCacheManager {
 					);
 				} catch (IOException exception) {
 					InventoryParticlesClient.LOGGER.error(
-							"Failed to cache pixels for namespace {}, reason:",
+							"Failed to cache spawn areas for namespace {}, reason:",
 							namespace,
 							exception
 					);
@@ -194,23 +202,24 @@ public class FamilyParticlesSpawnAreasCacheManager {
 		});
 	}
 
-	private static void writePixels(DataOutputStream out, List<ParticleSpawnPos> pixels) throws IOException {
-		out.writeInt(pixels.size());
-
-		if (pixels.isEmpty()) {
-			out.writeInt(0);
-			out.writeInt(0);
-			return;
+	private static void writeAreas(DataOutputStream out, Map<String, SpawnAreaMask> areas) throws IOException {
+		Map<SpawnAreaMask, Integer> masks = new LinkedHashMap<>();
+		for (SpawnAreaMask mask : areas.values()) {
+			masks.putIfAbsent(mask, masks.size());
 		}
+		writeMasks(out, masks);
 
-		ParticleSpawnPos origin = pixels.get(0);
+		out.writeInt(areas.size());
+		for (Map.Entry<String, SpawnAreaMask> entry : areas.entrySet()) {
+			out.writeUTF(entry.getKey());
+			out.writeInt(masks.get(entry.getValue()));
+		}
+	}
 
-		out.writeInt(origin.width());
-		out.writeInt(origin.height());
-
-		for (ParticleSpawnPos pixel : pixels) {
-			out.writeInt(pixel.x());
-			out.writeInt(pixel.y());
+	private static void writeMasks(DataOutputStream out, Map<SpawnAreaMask, Integer> masks) throws IOException {
+		out.writeInt(masks.size());
+		for (SpawnAreaMask mask : masks.keySet()) {
+			mask.write(out);
 		}
 	}
 }

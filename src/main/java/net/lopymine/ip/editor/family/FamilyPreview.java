@@ -165,14 +165,14 @@ public class FamilyPreview {
 		IParticleSpawnArea autoArea = null;
 		if (this.usesAutoArea) {
 			List<Integer> areaColors = fluid == null ? colors : colors.stream().map(fluid::getColor).toList();
-			List<ParticleSpawnPos> positions = FamilySpawnAreas.read(image, InventoryParticles.id("editor_family_preview"), areaColors);
-			if (!positions.isEmpty()) {
+			SpawnAreaMask areaMask = FamilySpawnAreas.read(image, InventoryParticles.id("editor_family_preview"), areaColors);
+			if (!areaMask.isEmpty()) {
 				this.mask = new boolean[this.imageSize * this.imageSize];
-				for (ParticleSpawnPos position : positions) {
-					this.mask[position.y() * this.imageSize + position.x()] = true;
+				for (int i = 0; i < this.mask.length; i++) {
+					this.mask[i] = areaMask.contains(i % this.imageSize, i / this.imageSize);
 				}
 			}
-			autoArea = new ParticleSpawnArea(positions.toArray(IParticleSpawnPos[]::new));
+			autoArea = new ParticleSpawnArea(areaMask);
 		}
 
 		this.itemTexture = this.register("item", image);

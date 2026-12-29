@@ -4,7 +4,7 @@ import java.util.*;
 import lombok.*;
 import net.lopymine.ip.InventoryParticles;
 import net.lopymine.ip.config.InventoryParticlesConfig;
-import net.lopymine.ip.config.sub.InventoryParticleConfig;
+import net.lopymine.ip.config.sub.*;
 import net.lopymine.ip.element.mod.*;
 import net.lopymine.ip.element.mod.spawner.*;
 import net.lopymine.ip.element.mod.spawner.context.ParticleSpawnContext;
@@ -22,6 +22,8 @@ import org.jetbrains.annotations.*;
 public class InventoryParticlesRenderer extends AbstractInventoryElementsRenderer<InventoryParticle> {
 
 	private static final InventoryParticlesRenderer INSTANCE = new InventoryParticlesRenderer();
+
+	private final MovingItems movingItems = new MovingItems();
 
 	private InventoryCursor cursor = new InventoryCursor();
 
@@ -42,6 +44,7 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 	}
 
 	public void init() {
+		this.movingItems.clear();
 		this.cursor = new InventoryCursor();
 		//? if >=26.4 {
 		double mouseX = Minecraft.getInstance().mouseHandler.getScaledXPos(Minecraft.getInstance().getWindow());
@@ -94,6 +97,11 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 			if (config.isCursorSpawnEnabled()) {
 				this.spawnCursorParticles();
 			}
+			this.movingItems.tick((movingItem) -> {
+				if (config.isGuiActionsSpawnEnabled() && config.isGuiActionMovingItemsSpawnEnabled()) {
+					this.spawnMovingItemParticles(movingItem);
+				}
+			});
 
 			this.pushPendingElements();
 			this.tickElements();
@@ -106,7 +114,7 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 			return;
 		}
 		ItemStack stack = hoveredSlot.getItem();
-		if (stack.isEmpty()) {
+		if (stack.isEmpty() || this.getWhitelists().getHoveredSlotConfig().cannotProcess(stack.getItem())) {
 			return;
 		}
 		List<IParticleSpawner> spawners = StackSpawnersResolver.resolve(stack);
@@ -127,7 +135,7 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 				continue;
 			}
 			ItemStack stack = slot.getItem();
-			if (stack.isEmpty()) {
+			if (stack.isEmpty() || this.getWhitelists().getGuiSlotsConfig().cannotProcess(stack.getItem())) {
 				continue;
 			}
 			List<IParticleSpawner> particleSpawners = StackSpawnersResolver.resolve(stack);
@@ -145,7 +153,7 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 
 	private void spawnCursorParticles() {
 		ItemStack stack = this.cursor.getCurrentStack();
-		if (stack.isEmpty()) {
+		if (stack.isEmpty() || this.getWhitelists().getCursorConfig().cannotProcess(stack.getItem())) {
 			return;
 		}
 		List<InventoryParticle> particles = new ArrayList<>();
@@ -156,8 +164,26 @@ public class InventoryParticlesRenderer extends AbstractInventoryElementsRendere
 		particles.forEach(this::addPendingElement);
 	}
 
+	private void spawnMovingItemParticles(InventoryCursor movingItem) {
+		ItemStack stack = movingItem.getCurrentStack();
+		if (stack.isEmpty() || this.getWhitelists().getGuiActionConfig().cannotProcess(stack.getItem())) {
+			return;
+		}
+		for (IParticleSpawner spawner : StackSpawnersResolver.resolve(stack)) {
+			spawner.tickAndSpawn(ParticleSpawnContext.cursor(movingItem)).forEach(this::addPendingElement);
+			spawner.spawnFromCursor(movingItem).forEach(this::addPendingElement);
+		}
+	}
+
+	private InventoryParticlesItemWhitelistsConfig getWhitelists() {
+		return InventoryParticlesConfig.getInstance().getWhitelistsConfig();
+	}
+
 	public void onGuiAction(Slot slot, ItemStack stack, int inventoryX, int inventoryY) {
 		if (stack.isEmpty() && !slot.hasItem()){
+			return;
+		}
+		if (this.getWhitelists().getGuiActionConfig().cannotProcess((stack.isEmpty() ? slot.getItem() : stack).getItem())) {
 			return;
 		}
 		int chanceOfSpawn = 100 - (int) Math.ceil(InventoryParticlesConfig.getInstance().getCoefficientsConfig().getGuiActionConfig().getCooldownCoefficient());

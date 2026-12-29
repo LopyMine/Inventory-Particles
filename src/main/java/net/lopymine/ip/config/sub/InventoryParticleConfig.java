@@ -21,7 +21,8 @@ public class InventoryParticleConfig {
 			option("gui_action_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionsSpawnEnabled),
 			option("gui_action_take_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionTakeSpawnEnabled),
 			option("gui_action_put_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionPutSpawnEnabled),
-			option("gui_action_quick_move_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionPutSpawnEnabled),
+			option("gui_action_quick_move_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionQuickMoveSpawnEnabled),
+			option("gui_action_moving_items_spawn_enabled", true, Codec.BOOL, InventoryParticleConfig::isGuiActionMovingItemsSpawnEnabled),
 			option("particle_deletion_type", ParticlesDeletionMode.OLDEST, ParticlesDeletionMode.CODEC, InventoryParticleConfig::getParticlesDeletionMode),
 			option("max_particles", 5000, Codec.INT, InventoryParticleConfig::getParticlesCountLimit),
 			option("particle_transparency", 1.0D, Codec.DOUBLE, InventoryParticleConfig::getParticleTransparency),
@@ -35,6 +36,7 @@ public class InventoryParticleConfig {
 	private boolean guiActionTakeSpawnEnabled;
 	private boolean guiActionPutSpawnEnabled;
 	private boolean guiActionQuickMoveSpawnEnabled;
+	private boolean guiActionMovingItemsSpawnEnabled;
 	private ParticlesDeletionMode particlesDeletionMode;
 	private int particlesCountLimit;
 	private double particleTransparency;

@@ -1,5 +1,5 @@
-- Fixed crash when joining a world on NeoForge 26.4
-- Fixed random crash on startup on NeoForge and Forge
-- Fixed empty spawn areas being treated as missing ones
-- Fixed small memory leak on every resource reload
-- Fixed mod icon on NeoForge
+- Added support for Smooth Swapping mod
+- Fixed items lists (whitelist and blacklist) not affecting particles
+- Fixed "[Quick Move] Spawn Enabled" option not being saved
+- Fixed huge memory usage of spawn areas with a lot of modded items
+- Fixed resource pack particles not working on modded items

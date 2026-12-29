@@ -7,6 +7,7 @@ import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.experimental.ExtensionMethod;
 import net.lopymine.ip.InventoryParticles;
+import net.lopymine.ip.config.InventoryParticlesConfig;
 import net.lopymine.ip.extension.NativeImageExtension;
 import net.lopymine.ip.config.particle.PaletteTextures.PaletteMatching;
 import net.lopymine.mossylib.utils.*;
@@ -55,6 +56,7 @@ public class NativeImageUtils {
 			return new NativeImageAndColor(result, -1);
 		}
 
+		boolean debug = InventoryParticlesConfig.getInstance().getMainConfig().isDebugModeEnabled();
 		Map<Integer, List<Integer>> pixelAndColors = new HashMap<>();
 
 		for (int x = 0; x < width; x++) {
@@ -70,8 +72,9 @@ public class NativeImageUtils {
 				List<Integer> value = pixels.isEmpty() ? List.of(imagePixel) : pixels;
 				pixelAndColors.put(imagePixel, value);
 
-				Map<Integer, List<Integer>> map = LIST.computeIfAbsent(id, (key) -> new HashMap<>());
-				map.putIfAbsent(imagePixel, value);
+				if (debug) {
+					LIST.computeIfAbsent(id, (key) -> new HashMap<>()).putIfAbsent(imagePixel, value);
+				}
 			}
 		}
 
@@ -146,9 +149,8 @@ public class NativeImageUtils {
 			return new NativeImageAndColor(result, -1);
 		}
 
-		for (Entry<Integer, Integer> entry : resultMap.entrySet()) {
-			Map<Integer, Integer> map = MAP2.computeIfAbsent(id, (key) -> new HashMap<>());
-			map.put(entry.getKey(), entry.getValue());
+		if (debug) {
+			MAP2.computeIfAbsent(id, (key) -> new HashMap<>()).putAll(resultMap);
 		}
 
 		for (int x = 0; x < width; x++) {

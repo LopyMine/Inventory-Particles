@@ -45,6 +45,9 @@
 	"${mod_id}.modmenu.option.gui_action_quick_move_spawn_enabled.name": "[Быстрое перемещение] Включить появление",
 	"${mod_id}.modmenu.option.gui_action_quick_move_spawn_enabled.description": "Если включено, частицы будут появляться при быстром перемещении предметов (Shift + ЛКМ); если отключено — не будут.",
 
+	"${mod_id}.modmenu.option.gui_action_moving_items_spawn_enabled.name": "[Летящие предметы] Включить появление",
+	"${mod_id}.modmenu.option.gui_action_moving_items_spawn_enabled.description": "Если включено, предметы, летящие между слотами, будут оставлять шлейф из частиц; если отключено — не будут. Работает только с модом Smooth Swapping.",
+
 	"${mod_id}.modmenu.option.count_coefficient.name": "Коэффициент количества",
 	"${mod_id}.modmenu.option.count_coefficient.description": "Множитель для количества частиц, которые могут появиться в этом контексте.",
 

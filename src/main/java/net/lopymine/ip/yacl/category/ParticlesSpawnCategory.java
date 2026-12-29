@@ -159,6 +159,11 @@ public class ParticlesSpawnCategory {
 						.withBinding(defParticleConfig.isGuiActionQuickMoveSpawnEnabled(), particleConfig::isGuiActionQuickMoveSpawnEnabled, particleConfig::setGuiActionQuickMoveSpawnEnabled, true)
 						.withController()
 						.withDescription(SimpleContent.NONE)
+						.build(InventoryParticles.MOD_ID),
+				SimpleOption.<Boolean>startBuilder("gui_action_moving_items_spawn_enabled")
+						.withBinding(defParticleConfig.isGuiActionMovingItemsSpawnEnabled(), particleConfig::isGuiActionMovingItemsSpawnEnabled, particleConfig::setGuiActionMovingItemsSpawnEnabled, true)
+						.withController()
+						.withDescription(SimpleContent.NONE)
 						.build(InventoryParticles.MOD_ID)
 		};
 	}

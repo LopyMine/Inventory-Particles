@@ -386,7 +386,7 @@ public class PackParticlesScreen extends EditorScreen {
 
 		int lineY = top;
 		for (FormattedCharSequence line : lines) {
-			context.centeredText(this.font, line, centerX, lineY, hovered ? EditorStyle.TEXT_COLOR : EditorStyle.SECONDARY_TEXT_COLOR);
+			context.centeredText(this.font, line, centerX, lineY, EditorStyle.TEXT_COLOR);
 			lineY += lineHeight;
 		}
 

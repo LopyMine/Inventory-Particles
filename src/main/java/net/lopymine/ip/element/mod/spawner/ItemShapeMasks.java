@@ -92,7 +92,7 @@ public class ItemShapeMasks {
 			}
 			keys.forEach(RENDERING::remove);
 			for (int i = 0; i < keys.size(); i++) {
-				put(keys.get(i), atlas == null ? new ParticleSpawnArea(new IParticleSpawnPos[0]) : readCell(atlas, i, columns, cellSize));
+				put(keys.get(i), atlas == null ? ParticleSpawnArea.EMPTY : readCell(atlas, i, columns, cellSize));
 			}
 		} finally {
 			if (atlas != null) {
@@ -105,15 +105,15 @@ public class ItemShapeMasks {
 		int cellX = (index % columns) * cellSize;
 		int cellY = (index / columns) * cellSize;
 
-		List<IParticleSpawnPos> positions = new ArrayList<>();
+		SpawnAreaMask.Builder builder = new SpawnAreaMask.Builder();
 		for (int x = 0; x < cellSize; x++) {
 			for (int y = 0; y < cellSize; y++) {
 				if (ArgbUtils2.getAlpha(atlas.getPixelArgb(cellX + x, cellY + y)) != 0) {
-					positions.add(new ParticleSpawnPos(x, y, cellSize, cellSize));
+					builder.add(x, y, cellSize, cellSize);
 				}
 			}
 		}
-		return new ParticleSpawnArea(positions.toArray(IParticleSpawnPos[]::new));
+		return new ParticleSpawnArea(builder.build());
 	}
 
 	private static void put(Object key, ParticleSpawnArea area) {
